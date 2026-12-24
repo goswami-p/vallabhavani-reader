@@ -400,7 +400,7 @@ const VVListen = (() => {
             if(langs.hi && v.hi) raw += v.hi + ' ';
             if(langs.en && v.en) raw += v.en + ' ';
             if(withTika && v.tikas){
-              TIKA_DEFS.filter(t => t.available && settings.tikas[t.key]).forEach(t => { if(v.tikas[t.key]) raw += v.tikas[t.key] + ' '; });
+              tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => { if(v.tikas[t.key]) raw += v.tikas[t.key] + ' '; });
             }
           }
           raw = raw.trim();
@@ -413,7 +413,7 @@ const VVListen = (() => {
           if(langs.hi && v.hi){ parts.push(v.hi); sels.push(card + ' .verse-block.lang-hi'); }
           if(langs.en && v.en){ parts.push(v.en); sels.push(card + ' .verse-block.lang-en'); }
           if(withTika && v.tikas){
-            TIKA_DEFS.filter(t => t.available && settings.tikas[t.key]).forEach(t => {
+            tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => {
               if(v.tikas[t.key]){ parts.push(v.tikas[t.key]); sels.push(`.tika-card[data-vkey="${ch.key}-${v.num}-${t.key}"] .verse-block`); }
             });
           }

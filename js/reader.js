@@ -48,7 +48,7 @@ function verseCardHtml(v, meta){
     </div>`;
 
   if(settings.contentMode === 'tika' && v.tikas){
-    TIKA_DEFS.filter(t => t.available && settings.tikas[t.key]).forEach(t => {
+    tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => {
       const txt = v.tikas[t.key];
       if(!txt) return;
       // wrapArtifact fields (dense Sanskrit tikas): the embedded \n is just
@@ -115,7 +115,7 @@ function wireVerseCardActions(app, verseIndex, bookId){
 
 /* ---------------- Admin verse-edit sheet ---------------- */
 function openVerseEditSheet(v, meta){
-  const editableTikas = TIKA_DEFS.filter(t => t.available);
+  const editableTikas = tikaDefs().filter(t => t.available);
   const overlay = document.createElement('div');
   overlay.className = 'sheet-overlay';
   overlay.innerHTML = `
@@ -216,7 +216,7 @@ function verseFlowHtml(v, meta){
     if(langs.hi && v.hi) parts.push(`<span class="flow-hi">${v.hi}</span> `);
     if(langs.en && v.en) parts.push(`<span class="flow-en">${v.en}</span> `);
     if(mode === 'tika' && v.tikas){
-      TIKA_DEFS.filter(t => t.available && settings.tikas[t.key]).forEach(t => {
+      tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => {
         const txt = v.tikas[t.key];
         if(txt) parts.push(`<span class="flow-tika"><b class="flow-tika-label">${ICON_TIKA} ${t.label}:</b> ${txt.replace(/\n/g,' ')}</span> `);
       });
@@ -304,7 +304,13 @@ function computePages(blocks, containerWidth, containerHeight){
 function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   if(window.VVListen) VVListen.detach();   // kill any running Listen playback from the previous reader instance
   const allChapters = buildScope(book.id, skandhNum);
-  const chapters = allChapters.filter(c => c.data && c.data.verses && c.data.verses.length);
+  const nonEmpty = allChapters.filter(c => c.data && c.data.verses && c.data.verses.length);
+  // Heavy books (Bhagavata with Subodhini tikas): render ONE adhyay at a time,
+  // otherwise the whole skandh's commentary hangs mobile browsers.
+  const singleMode = !!book.singleChapterRender || settings.contentMode === 'tika';
+  const firstKey = startChapterKey && nonEmpty.find(c => c.key === startChapterKey) ? startChapterKey : (nonEmpty[0] && nonEmpty[0].key);
+  const chapters = singleMode ? nonEmpty.filter(c => c.key === firstKey) : nonEmpty;
+  const navList = singleMode ? nonEmpty : chapters;
   const scopeLabel = skandhNum ? book.skandhTitles.hi[skandhNum-1] : book.title.hi;
   const backHref = skandhNum ? `#/book/${book.id}/skandh/${skandhNum}` : `#/book/${book.id}`;
 
@@ -698,8 +704,9 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
     const dotCount = Math.min(n, 16);
     scrubDots.innerHTML = Array.from({length: dotCount}, () => '<span></span>').join('');
     const idx = chapters.findIndex(c => c.key === key);
-    prevChBtn.disabled = idx <= 0;
-    nextChBtn.disabled = idx < 0 || idx >= chapters.length - 1;
+    const nidx = navList.findIndex(c => c.key === currentKey);
+    prevChBtn.disabled = nidx <= 0;
+    nextChBtn.disabled = nidx < 0 || nidx >= navList.length - 1;
   }
   function positionVThumb(chKey, idxInCh){
     if(!vscrollThumb) return;
@@ -794,9 +801,10 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   scrubRange.addEventListener('blur', endDrag);
   scrubRange.addEventListener('touchend', endDrag);
 
-  prevChBtn.onclick = () => { const idx = chapters.findIndex(c=>c.key===currentKey); if(idx>0) jumpToChapterStart(chapters[idx-1].key); };
-  nextChBtn.onclick = () => { const idx = chapters.findIndex(c=>c.key===currentKey); if(idx>=0 && idx<chapters.length-1) jumpToChapterStart(chapters[idx+1].key); };
-  chListBtn.onclick = () => openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, (key) => jumpToChapterStart(key));
+  const goCh = (key) => { if(singleMode){ const c = navList.find(x => x.key === key); if(c) navigate(c.href); } else jumpToChapterStart(key); };
+  prevChBtn.onclick = () => { const idx = navList.findIndex(c=>c.key===currentKey); if(idx>0) goCh(navList[idx-1].key); };
+  nextChBtn.onclick = () => { const idx = navList.findIndex(c=>c.key===currentKey); if(idx>=0 && idx<navList.length-1) goCh(navList[idx+1].key); };
+  chListBtn.onclick = () => openReaderMenuSheet(app, book, skandhNum, navList, currentKey, (key) => goCh(key));
 
   /* ---- Right-edge vertical scroll thumb — fast drag-to-scrub for vertical mode,
      same idea as a desktop scrollbar handle, since phones hide the native one. ---- */
@@ -903,7 +911,7 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
       <div class="setting-row">
         <label>टीकाएँ / Commentaries — टिक करते ही टीका मोड चालू हो जाएगा</label>
         <div class="tika-list">
-          ${TIKA_DEFS.map(t => `
+          ${tikaDefs().map(t => `
             <label class="tika-row ${t.available?'':'disabled'}">
               <input type="checkbox" data-sheet-tika="${t.key}" ${settings.tikas[t.key]?'checked':''} ${t.available?'':'disabled'}>
               <span class="t-label">${t.label}</span>
@@ -967,24 +975,27 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
     const panelEl = overlay.querySelector('[data-panel="view"]');
     const modeToggle = panelEl.querySelector('#mode-toggle');
     if(modeToggle) modeToggle.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-      settings.readingMode = b.dataset.mode; saveSettings(settings); reRender(); refreshViewPanel();
+      settings.readingMode = b.dataset.mode; saveSettings(settings); refreshViewPanel(); scheduleReRender();
     });
     const vst = panelEl.querySelector('#vertScrollToggle');
-    if(vst) vst.onchange = () => { settings.paginatedVertical = vst.checked; saveSettings(settings); reRender(); };
+    if(vst) vst.onchange = () => { settings.paginatedVertical = vst.checked; saveSettings(settings); scheduleReRender(); };
     panelEl.querySelectorAll('[data-sheet-tika]').forEach(cb => cb.onchange = () => {
       settings.tikas[cb.dataset.sheetTika] = cb.checked;
       if(cb.checked) settings.contentMode = 'tika';
-      saveSettings(settings); reRender(); refreshViewPanel();
+      saveSettings(settings); refreshViewPanel(); scheduleReRender();
     });
     panelEl.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
-      settings.contentMode = b.dataset.m; saveSettings(settings); reRender(); refreshViewPanel();
+      settings.contentMode = b.dataset.m; saveSettings(settings); refreshViewPanel(); scheduleReRender();
     });
     panelEl.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
-      settings.langs[b.dataset.lang] = !settings.langs[b.dataset.lang]; saveSettings(settings); reRender(); refreshViewPanel();
+      settings.langs[b.dataset.lang] = !settings.langs[b.dataset.lang]; saveSettings(settings); refreshViewPanel(); scheduleReRender();
     });
     const dv = panelEl.querySelector('#pageDividerToggle');
-    if(dv) dv.onchange = () => { settings.pageDividers = dv.checked; saveSettings(settings); reRender(); };
+    if(dv) dv.onchange = () => { settings.pageDividers = dv.checked; saveSettings(settings); scheduleReRender(); };
   }
+  // Tick shows instantly; the heavy re-render waits until taps settle.
+  let __rrT = null;
+  function scheduleReRender(){ clearTimeout(__rrT); __rrT = setTimeout(() => reRender(), 700); }
   function refreshViewPanel(){
     overlay.querySelector('[data-panel="view"]').innerHTML = viewPanelHtml();
     wireViewPanel();

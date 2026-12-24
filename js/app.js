@@ -23,18 +23,23 @@ const TIKA_DEFS = [
   // a real paragraph break (verified: zero \n\n across ~700 fields each, vs.
   // atHindiVyakhya/hi which use \n\n deliberately sometimes) — so it should
   // flow naturally with the reading font-size, not force a <br> on every one.
-  { key: 'amritaTarangini', label: 'अमृततरङ्गिणी', sub: 'श्रीपुरुषोत्तमकृता', available: true, wrapArtifact: true },
-  { key: 'tattvadipika', label: 'तत्त्वदीपिका', sub: 'श्रीवल्लभजीमहाराजकृता', available: true, wrapArtifact: true },
-  { key: 'atHindiVyakhya', label: 'अमृततरङ्गिणी हिन्दी व्याख्या', sub: 'हिन्दी अनुवाद', available: true },
-  { key: 'subodhini', label: 'सुबोधिनी', sub: 'श्रीवल्लभाचार्यकृता', available: true, wrapArtifact: true },
-  { key: 'prakasha', label: 'प्रकाश', sub: 'श्रीपुरुषोत्तमकृतः', available: true, wrapArtifact: true },
-  { key: 'sukshma', label: 'सूक्ष्म टीका', sub: 'सुबोधिनी-टीका', available: true, wrapArtifact: true },
-  { key: 'lekha', label: 'लेख', sub: 'सुबोधिनी-लेख', available: true, wrapArtifact: true },
-  { key: 'tippani', label: 'टिप्पणी', sub: 'श्रीगोकुलनाथकृता', available: true, wrapArtifact: true },
-  { key: 'footnotes', label: 'पादटिप्पणी / अन्य टीकाएँ', sub: 'पृष्ठ के नीचे', available: true, wrapArtifact: true },
-  { key: 'hindiVyakhya2', label: 'हिन्दी व्याख्या (2)', sub: 'जल्द आ रहा है', available: false },
-  { key: 'gujaratiVyakhya', label: 'गुर्जर-व्याख्या', sub: 'श्रीनानूलाल गांधीकृता · जल्द आ रहा है', available: false }
+  { key: 'amritaTarangini', books: ['gita'], label: 'अमृततरङ्गिणी', sub: 'श्रीपुरुषोत्तमकृता', available: true, wrapArtifact: true },
+  { key: 'tattvadipika', books: ['gita'], label: 'तत्त्वदीपिका', sub: 'श्रीवल्लभजीमहाराजकृता', available: true, wrapArtifact: true },
+  { key: 'atHindiVyakhya', books: ['gita'], label: 'अमृततरङ्गिणी हिन्दी व्याख्या', sub: 'हिन्दी अनुवाद', available: true },
+  { key: 'subodhini', books: ['bhagavata'], label: 'सुबोधिनी', sub: 'श्रीवल्लभाचार्यकृता', available: true, wrapArtifact: true },
+  { key: 'prakasha', books: ['bhagavata'], label: 'प्रकाश', sub: 'श्रीपुरुषोत्तमकृतः', available: true, wrapArtifact: true },
+  { key: 'sukshma', books: ['bhagavata'], label: 'सूक्ष्म टीका', sub: 'सुबोधिनी-टीका', available: true, wrapArtifact: true },
+  { key: 'lekha', books: ['bhagavata'], label: 'लेख', sub: 'सुबोधिनी-लेख', available: true, wrapArtifact: true },
+  { key: 'tippani', books: ['bhagavata'], label: 'टिप्पणी', sub: 'श्रीगोकुलनाथकृता', available: true, wrapArtifact: true },
+  { key: 'footnotes', books: ['bhagavata'], label: 'पादटिप्पणी / अन्य टीकाएँ', sub: 'पृष्ठ के नीचे', available: true, wrapArtifact: true },
+  { key: 'hindiVyakhya2', books: ['gita'], label: 'हिन्दी व्याख्या (2)', sub: 'जल्द आ रहा है', available: false },
+  { key: 'gujaratiVyakhya', books: ['gita'], label: 'गुर्जर-व्याख्या', sub: 'श्रीनानूलाल गांधीकृता · जल्द आ रहा है', available: false }
 ];
+function tikaDefs(){
+  const m = (location.hash || '').match(/#\/book\/([^/]+)/);
+  const id = m && m[1];
+  return TIKA_DEFS.filter(t => !t.books || !id || t.books.includes(id));
+}
 
 /* ---------------- Icons (inline SVG, stroke=currentColor — no emoji) ---------------- */
 const ICON_SCROLL = `<svg class="icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="4.5" x2="17" y2="4.5"/><line x1="3" y1="9" x2="17" y2="9"/><line x1="3" y1="13.5" x2="12" y2="13.5"/><path d="M14.5 12.5l2.2 2.2 2.2-2.2"/></svg>`;
@@ -710,7 +715,7 @@ function openSettingsSheet(){
       <div class="setting-row">
         <label>टीकाएँ / Commentaries — इन्हें दिखाने के लिए "टीका मोड" चुनें</label>
         <div class="tika-list">
-          ${TIKA_DEFS.map(t => `
+          ${tikaDefs().map(t => `
             <label class="tika-row ${t.available?'':'disabled'}">
               <input type="checkbox" data-tika="${t.key}" ${settings.tikas[t.key]?'checked':''} ${t.available?'':'disabled'}>
               <span class="t-label">${t.label}</span>
@@ -737,7 +742,7 @@ function openSettingsSheet(){
     // Ticking a tika should show it immediately — don't make the user separately
     // hunt for a mode switch in another menu just to see what they just selected.
     if(cb.checked) settings.contentMode = 'tika';
-    saveSettings(settings); refreshReaderIfOpen();
+    saveSettings(settings);   // reader refreshes once, when the sheet closes
   });
 }
 function refreshReaderIfOpen(){ if(window.__vvRenderReader) window.__vvRenderReader(); else render(); }
