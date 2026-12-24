@@ -706,21 +706,27 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
 .listen-panel .lp-sync input[type=range]{ width:80px; accent-color: var(--orange); }
 ::highlight(vv-word){ background:#ffe066; color:#1a1a2e; }
 
-/* ---- Shloka (mūla) box: same look in every theme, derived from theme vars ---- */
+/* ---- Shloka (mūla) box: solid fill + darker bottom lip, per theme ---- */
+:root{ --sh-bg:#FFE58A; --sh-ink:#2a2108; --sh-lip:#D9B12E; }
+[data-theme="sepia"]{ --sh-bg:#D3E3F2; --sh-ink:#1f2c3a; --sh-lip:#7E9DBF; }
+[data-theme="dark"]{ --sh-bg:#4A3A10; --sh-ink:#FFE9A8; --sh-lip:#C9A23A; }
 .shloka-box{
-  background: color-mix(in srgb, var(--orange) 9%, var(--card-bg));
-  border: 1px solid color-mix(in srgb, var(--orange) 35%, var(--card-border));
-  border-radius: 10px;
-  padding: .65rem .6rem;
-  color: color-mix(in srgb, var(--orange) 40%, var(--ink));
-  font-weight: 600;
+  background: var(--sh-bg);
+  color: var(--sh-ink);
+  border: none;
+  border-bottom: 3px solid var(--sh-lip);
+  border-radius: 12px;
+  padding: .7rem .6rem;
+  font-weight: 700;
   text-align: center;
   font-size: calc(var(--font-size) * .92);
-  line-height: 1.75;
+  line-height: 1.8;
   overflow-wrap: normal;
 }
 .shloka-box p{ margin:0; }
 .verse-card .verse-block.lang-sa.shloka-box{ margin-bottom:.6rem; }
-.flow-sa.shloka-box{ margin: .2rem 0 .7rem; }
+.flow-sa.shloka-box{ margin: .2rem 0 .8rem; }
 .sa-line{ display:block; white-space:nowrap; }
-.shloka-box .flow-vnum{ display:block; text-align:left; margin:0 0 .1rem; font-weight:400; }
+/* verse number already ends the shloka (॥१॥) — no separate label/number */
+.verse-card .v-num{ display:none; }
+.shloka-box .flow-vnum{ display:none; }
