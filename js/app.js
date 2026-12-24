@@ -1019,3 +1019,32 @@ function loadReformatBook(){
   try{ const raw = localStorage.getItem('vv_reformat_book'); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
 }
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Swipe a bottom sheet down (from its top, when not scrolled) to close it. */
+(function(){
+  let sheet = null, y0 = 0, dy = 0;
+  document.addEventListener('touchstart', e => {
+    const s = e.target.closest && e.target.closest('.sheet');
+    if(!s || s.scrollTop > 0) { sheet = null; return; }
+    sheet = s; y0 = e.touches[0].clientY; dy = 0; s.style.transition = 'none';
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if(!sheet) return;
+    dy = e.touches[0].clientY - y0;
+    if(dy > 0 && sheet.scrollTop <= 0) sheet.style.transform = `translateY(${dy}px)`;
+    else { sheet.style.transform = ''; if(dy < 0) sheet = null; }
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if(!sheet) return;
+    const s = sheet; sheet = null;
+    s.style.transition = 'transform .18s ease';
+    if(dy > 90){
+      s.style.transform = 'translateY(100%)';
+      setTimeout(() => {
+        const ov = s.closest('.sheet-overlay');
+        const x = ov && ov.querySelector('.close-x');
+        if(x) x.click(); else if(ov) ov.remove();
+      }, 170);
+    } else s.style.transform = '';
+  });
+})();

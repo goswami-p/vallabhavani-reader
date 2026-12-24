@@ -415,6 +415,7 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   root.innerHTML = `
     <div id="reader-content"></div>
     ${showVScroll ? `
+    <button class="prev-verse-fab" id="prevVerseFab" title="पिछला श्लोक — टैप करें">${ICON_CHEVRON_DOWN}</button>
     <button class="next-verse-fab" id="nextVerseFab" title="अगला श्लोक — टैप करें">
       <span class="nv-arrow">${ICON_CHEVRON_DOWN}</span>
       <span class="nv-ref" id="nvRef">…</span>
@@ -799,18 +800,6 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
     const startV = chapters.find(c=>c.key===currentKey).data.verses[startVerseIdx];
     if(startV) nvRef.textContent = verseRefLabel(book, currentKey, startV.num);
   }
-  if(nextVerseFab){
-    nextVerseFab.onclick = () => {
-      const ch = currentChapter();
-      const idx = parseInt(scrubRange.value, 10);
-      if(idx + 1 < ch.data.verses.length){ jumpTo(currentKey, idx + 1, 'smooth'); }
-      else {
-        const chIdx = chapters.findIndex(c => c.key === currentKey);
-        if(chIdx >= 0 && chIdx < chapters.length - 1) jumpToChapterStart(chapters[chIdx+1].key, 'smooth');
-      }
-    };
-  }
-
   scrubRange.addEventListener('input', () => {
     scrubDragging = true;
     scrubLabel.classList.add('show');
@@ -828,6 +817,26 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   const goCh = (key) => { if(singleMode){ const c = navList.find(x => x.key === key); if(c) navigate(c.href); } else jumpToChapterStart(key); };
   prevChBtn.onclick = () => { const idx = navList.findIndex(c=>c.key===currentKey); if(idx>0) goCh(navList[idx-1].key); };
   nextChBtn.onclick = () => { const idx = navList.findIndex(c=>c.key===currentKey); if(idx>=0 && idx<navList.length-1) goCh(navList[idx+1].key); };
+
+  // Shloka up/down: move by the actual shloka blocks on screen (not the scrub
+  // index), so it still works after the reader has scrolled part-way into a
+  // long tika.
+  const shlokaEls = () => Array.from(document.querySelectorAll('#reader-content .verse-card[data-vkey], #reader-content .flow-p[data-vnum]'));
+  const topLine = () => { const tb = document.querySelector('.topbar'); return tb ? tb.getBoundingClientRect().bottom : 60; };
+  function stepShloka(dir){
+    const els = shlokaEls(); if(!els.length) return;
+    const t = topLine();
+    let target = null;
+    if(dir > 0) target = els.find(el => el.getBoundingClientRect().top > t + 6);
+    else { const above = els.filter(el => el.getBoundingClientRect().top < t - 6); target = above[above.length - 1]; }
+    if(target){ target.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    const idx = navList.findIndex(c => c.key === currentKey);
+    if(dir > 0 && idx >= 0 && idx < navList.length - 1) goCh(navList[idx + 1].key);
+    if(dir < 0 && idx > 0) goCh(navList[idx - 1].key);
+  }
+  if(nextVerseFab) nextVerseFab.onclick = () => stepShloka(1);
+  const prevVerseFab = document.getElementById('prevVerseFab');
+  if(prevVerseFab) prevVerseFab.onclick = () => stepShloka(-1);
   chListBtn.onclick = () => openReaderMenuSheet(app, book, skandhNum, navList, currentKey, (key) => goCh(key));
 
   /* ---- Right-edge vertical scroll thumb — fast drag-to-scrub for vertical mode,
