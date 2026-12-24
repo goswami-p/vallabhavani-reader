@@ -1049,3 +1049,21 @@ function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
     } else s.style.transform = '';
   });
 })();
+
+/* Auto-update: if a newer build is deployed, reload once (address-bar Enter on a #hash URL doesn't reload) */
+(function(){
+  const meta = document.querySelector('meta[name="vv-build"]'); if(!meta) return;
+  const mine = meta.content;
+  async function check(){
+    try{
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      const v = (await r.json()).build;
+      if(v && String(v) !== mine && sessionStorage.getItem('vv_reloaded_for') !== String(v)){
+        sessionStorage.setItem('vv_reloaded_for', String(v));
+        location.reload();
+      }
+    }catch(e){}
+  }
+  check();
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') check(); });
+})();
