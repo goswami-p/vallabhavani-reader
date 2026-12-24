@@ -24,6 +24,30 @@ let hashSyncTimer = null;
 function cancelReaderHashSync(){ clearTimeout(hashSyncTimer); hashSyncTimer = null; }
 
 /* ---------------- Card rendering (vertical + default/tika) ---------------- */
+/* Shloka pādas: one line each, never wrapped; fitShlokas() shrinks a line's
+   font only when it would overflow, so the reader's font-size slider still
+   applies everywhere else (and to shlokas up to the width limit). */
+function saLines(sa){ return sa.split('\n').map(l => `<span class="sa-line">${l}</span>`).join(" "); }
+function fitShlokas(root){
+  (root || document).querySelectorAll('.sa-line').forEach(el => {
+    el.style.fontSize = '';
+    const box = el.parentElement; if(!box) return;
+    const cs = getComputedStyle(box);
+    const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if(avail > 0 && el.scrollWidth > avail){
+      el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * avail / el.scrollWidth * 0.97) + 'px';
+    }
+  });
+}
+(function(){
+  let t = null;
+  const run = () => { clearTimeout(t); t = setTimeout(() => fitShlokas(document), 60); };
+  new MutationObserver(muts => { if(muts.some(m => m.addedNodes.length)) run(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', run);
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(run);
+})();
+
 function verseCardHtml(v, meta){
   const langs = settings.langs;
   const blocks = [];
@@ -31,7 +55,7 @@ function verseCardHtml(v, meta){
     const sp = (langs.sa && v.speaker.sa) || (langs.hi && v.speaker.hi) || v.speaker.hi || v.speaker.en;
     if(sp) blocks.push(`<div class="v-speaker">${sp}</div>`);
   }
-  if(langs.sa && v.sa) blocks.push(`<div class="verse-block lang-sa"><p>${v.sa.replace(/\n/g,'<br>')}</p></div>`);
+  if(langs.sa && v.sa) blocks.push(`<div class="verse-block lang-sa shloka-box"><p>${saLines(v.sa)}</p></div>`);
   if(langs.hi && v.hi) blocks.push(`<div class="verse-block lang-hi"><p>${v.hi.replace(/\n/g,'<br>')}</p></div>`);
   if(langs.en && v.en) blocks.push(`<div class="verse-block lang-en"><p>${v.en.replace(/\n/g,'<br>')}</p></div>`);
 
@@ -211,7 +235,7 @@ function verseFlowHtml(v, meta){
       const sp = (langs.sa && v.speaker.sa) || (langs.hi && v.speaker.hi) || v.speaker.hi || v.speaker.en;
       if(sp) parts.push(`<div class="flow-speaker">${sp}</div>`);
     }
-    if(langs.sa && v.sa) parts.push(`<div class="flow-sa">${vnumTag} ${v.sa.replace(/\n/g,'<br>')}</div>`);
+    if(langs.sa && v.sa) parts.push(`<div class="flow-sa shloka-box">${vnumTag}${saLines(v.sa)}</div>`);
     else if(vnumTag) parts.push(`<div class="flow-sa">${vnumTag}</div>`);
     if(langs.hi && v.hi) parts.push(`<span class="flow-hi">${v.hi}</span> `);
     if(langs.en && v.en) parts.push(`<span class="flow-en">${v.en}</span> `);
