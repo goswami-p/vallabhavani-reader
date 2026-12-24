@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
   paginatedVertical: false,  // paginated mode only: false = swipe left/right, true = scroll down through page boundaries
   pageDividers: true,
   contentMode: 'default',    // default | tika | flow
-  tikas: { amritaTarangini: false, tattvadipika: false, atHindiVyakhya: false }
+  tikas: { amritaTarangini: false, tattvadipika: false, atHindiVyakhya: false, subodhini: false, prakasha: false, sukshma: false, tippani: false, lekha: false, footnotes: false }
 };
 
 const TIKA_DEFS = [
@@ -26,6 +26,12 @@ const TIKA_DEFS = [
   { key: 'amritaTarangini', label: 'अमृततरङ्गिणी', sub: 'श्रीपुरुषोत्तमकृता', available: true, wrapArtifact: true },
   { key: 'tattvadipika', label: 'तत्त्वदीपिका', sub: 'श्रीवल्लभजीमहाराजकृता', available: true, wrapArtifact: true },
   { key: 'atHindiVyakhya', label: 'अमृततरङ्गिणी हिन्दी व्याख्या', sub: 'हिन्दी अनुवाद', available: true },
+  { key: 'subodhini', label: 'सुबोधिनी', sub: 'श्रीवल्लभाचार्यकृता', available: true, wrapArtifact: true },
+  { key: 'prakasha', label: 'प्रकाश', sub: 'श्रीपुरुषोत्तमकृतः', available: true, wrapArtifact: true },
+  { key: 'sukshma', label: 'सूक्ष्म टीका', sub: 'सुबोधिनी-टीका', available: true, wrapArtifact: true },
+  { key: 'lekha', label: 'लेख', sub: 'सुबोधिनी-लेख', available: true, wrapArtifact: true },
+  { key: 'tippani', label: 'टिप्पणी', sub: 'श्रीगोकुलनाथकृता', available: true, wrapArtifact: true },
+  { key: 'footnotes', label: 'पादटिप्पणी / अन्य टीकाएँ', sub: 'पृष्ठ के नीचे', available: true, wrapArtifact: true },
   { key: 'hindiVyakhya2', label: 'हिन्दी व्याख्या (2)', sub: 'जल्द आ रहा है', available: false },
   { key: 'gujaratiVyakhya', label: 'गुर्जर-व्याख्या', sub: 'श्रीनानूलाल गांधीकृता · जल्द आ रहा है', available: false }
 ];
