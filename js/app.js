@@ -665,7 +665,7 @@ function wireAdminLogin(container, onChange){
 
 function wireAppearanceControls(container, onRebuildNeeded){
   wireAdminLogin(container, onRebuildNeeded);
-  container.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(settings); onRebuildNeeded(); });
+  container.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { settings.theme = b.dataset.theme; saveSettings(settings); applySettingsToDOM(); onRebuildNeeded(); });
   const cbg = container.querySelector('#custom-bg'); if(cbg) cbg.oninput = () => { settings.customBg = cbg.value; saveSettings(settings); applySettingsToDOM(); };
   const ctx = container.querySelector('#custom-text'); if(ctx) ctx.oninput = () => { settings.customText = ctx.value; saveSettings(settings); applySettingsToDOM(); };
   const ff = container.querySelector('#font-family'); if(ff) ff.onchange = (e) => { settings.fontFamily = e.target.value; saveSettings(settings); applySettingsToDOM(); };
@@ -1025,7 +1025,8 @@ function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
   let sheet = null, y0 = 0, dy = 0;
   document.addEventListener('touchstart', e => {
     const s = e.target.closest && e.target.closest('.sheet');
-    if(!s || s.scrollTop > 0) { sheet = null; return; }
+    if(!s) { sheet = null; return; }
+    for(let el = e.target; el && el !== s.parentNode; el = el.parentNode){ if(el.scrollTop > 0){ sheet = null; return; } }
     sheet = s; y0 = e.touches[0].clientY; dy = 0; s.style.transition = 'none';
   }, { passive: true });
   document.addEventListener('touchmove', e => {

@@ -827,8 +827,9 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
     const els = shlokaEls(); if(!els.length) return;
     const t = topLine();
     let target = null;
-    if(dir > 0) target = els.find(el => el.getBoundingClientRect().top > t + 6);
-    else { const above = els.filter(el => el.getBoundingClientRect().top < t - 6); target = above[above.length - 1]; }
+    // a shloka sitting within ~100px of the top bar counts as the one being read now, so skip it
+    if(dir > 0) target = els.find(el => el.getBoundingClientRect().top > t + 100);
+    else { const above = els.filter(el => el.getBoundingClientRect().top < t - 100); target = above[above.length - 1]; }
     if(target){ target.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     const idx = navList.findIndex(c => c.key === currentKey);
     if(dir > 0 && idx >= 0 && idx < navList.length - 1) goCh(navList[idx + 1].key);
