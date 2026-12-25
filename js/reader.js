@@ -60,9 +60,14 @@ function verseCardHtml(v, meta){
   if(langs.en && v.en) blocks.push(`<div class="verse-block lang-en"><p>${v.en.replace(/\n/g,'<br>')}</p></div>`);
 
   const isAdmin = window.vvIsAdmin && vvIsAdmin();
+  // Karikas are Subodhini's own verses: shown as a small cream box inside the tika, never in the mula box.
+  const karikaBox = v.karika ? `<div class="karika-box"><div class="karika-label">कारिका</div><p>${saLines(v.karika)}</p></div>` : '';
+  const tikaMode = settings.contentMode === 'tika' && v.tikas;
+  let karikaPending = karikaBox;
+  if(v.karika && !tikaMode) blocks.push(karikaBox);
   let html = `
-    <div class="verse-card" data-vkey="${meta.chapterKey}-${v.num}" data-chkey="${meta.chapterKey}">
-      ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}श्लोक ${v.num}</div>`}
+    <div class="verse-card${v.karika ? ' karika-only' : ''}" data-vkey="${meta.chapterKey}-${v.num}" data-chkey="${meta.chapterKey}">
+      ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}${v.karika ? 'कारिका' : 'श्लोक'} ${v.num}</div>`}
       ${blocks.join('')}
       <div class="card-actions">
         <button data-copy-v="${meta.chapterKey}-${v.num}" title="Copy">${ICON_COPY}</button>
@@ -84,12 +89,13 @@ function verseCardHtml(v, meta){
       html += `
         <div class="tika-card" data-vkey="${meta.chapterKey}-${v.num}-${t.key}" data-chkey="${meta.chapterKey}">
           <div class="tika-title">${ICON_TIKA} ${t.label} <span style="font-weight:400;color:var(--ink-soft)">· ${t.sub}</span></div>
-          <div class="verse-block lang-sa"><p>${tikaHtml}</p></div>
+          ${karikaPending}<div class="verse-block lang-sa"><p>${tikaHtml}</p></div>
           <div class="card-actions">
             <button data-copy-tika="${meta.chapterKey}-${v.num}-${t.key}" title="Copy">${ICON_COPY}</button>
             <button data-share-tika="${meta.chapterKey}-${v.num}-${t.key}" title="Share">${ICON_SHARE}</button>
           </div>
         </div>`;
+      karikaPending = '';
     });
   }
   return html;
