@@ -794,6 +794,11 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
 
   refreshScrubForChapter(currentKey);
   setScrub(startVerseIdx, chapters.find(c=>c.key===currentKey).data.verses.length);
+  if(window.__vvLandEnd === currentKey){
+    window.__vvLandEnd = null;
+    const landEnd = () => { const els = shlokaEls(); const last = els[els.length - 1]; if(last){ const top = last.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(last).scrollMarginTop) || 0); window.scrollTo({ top, behavior: 'instant' }); } };
+    setTimeout(landEnd, 60); setTimeout(landEnd, 500);
+  }
   jumpTo(currentKey, startVerseIdx, 'auto'); // ensure initial scroll/page position lands exactly on startKey/startVerseNum (needed for book mode's layout-dependent offsets)
 
   if(nvRef){
@@ -833,7 +838,14 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
     if(target){ const top = target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0); window.scrollTo({ top, behavior: 'instant' }); return; }
     const idx = navList.findIndex(c => c.key === currentKey);
     if(dir > 0 && idx >= 0 && idx < navList.length - 1) goCh(navList[idx + 1].key);
-    if(dir < 0 && idx > 0) goCh(navList[idx - 1].key);
+    if(dir < 0 && idx > 0) goChEnd(navList[idx - 1].key);
+  }
+  // "Up" past the first shloka lands on the LAST shloka of the previous chapter (not its start).
+  function goChEnd(key){
+    if(singleMode){ const c = navList.find(x => x.key === key); if(c){ window.__vvLandEnd = key; navigate(c.href); } return; }
+    const ch = chapters.find(x => x.key === key); if(!ch) return;
+    const n = ch.data.verses.length;
+    refreshScrubForChapter(key); setScrub(n - 1, n); jumpTo(key, n - 1, 'auto');
   }
   if(nextVerseFab) nextVerseFab.onclick = () => stepShloka(1);
   const prevVerseFab = document.getElementById('prevVerseFab');
