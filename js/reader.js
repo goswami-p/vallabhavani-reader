@@ -27,16 +27,43 @@ function cancelReaderHashSync(){ clearTimeout(hashSyncTimer); hashSyncTimer = nu
 /* Shloka pādas: one line each, never wrapped; fitShlokas() shrinks a line's
    font only when it would overflow, so the reader's font-size slider still
    applies everywhere else (and to shlokas up to the width limit). */
-function saLines(sa){ return sa.split('\n').map(l => `<span class="sa-line">${l}</span>`).join(" "); }
+function saLines(sa){ return sa.split('\n').filter(l => !l.startsWith('¶')).map(l => `<span class="sa-line">${l}</span>`).join(" "); }
+function saBoxHtml(sa, boxCls){
+  if(sa.indexOf('¶') < 0) return `<div class="${boxCls}"><p>${saLines(sa)}</p></div>`;
+  const groups = []; let cur = null;
+  sa.split('\n').forEach(l => { const pr = l.startsWith('¶'); if(!cur || cur.pr !== pr){ cur = { pr, lines: [] }; groups.push(cur); } cur.lines.push(pr ? l.slice(1) : l); });
+  return groups.map(g => g.pr ? `<div class="karika-prose verse-block lang-sa"><p>${g.lines.join(' ')}</p></div>` : `<div class="${boxCls}"><p>${saLines(g.lines.join('\n'))}</p></div>`).join('');
+}
+function karikaHtml(k){
+  if(!k) return '';
+  const groups = []; let cur = null;
+  k.split('\n').forEach(l => {
+    const prose = l.startsWith('¶');
+    if(!cur || cur.prose !== prose){ cur = { prose, lines: [] }; groups.push(cur); }
+    cur.lines.push(prose ? l.slice(1) : l);
+  });
+  let first = true;
+  return groups.map(g => {
+    if(g.prose) return `<div class="karika-prose verse-block lang-sa"><p>${g.lines.join(' ')}</p></div>`;
+    const lab = first ? '<div class="karika-label">कारिका</div>' : ''; first = false;
+    return `<div class="karika-box">${lab}<p>${saLines(g.lines.join('\n'))}</p></div>`;
+  }).join('');
+}
 function fitShlokas(root){
+  const boxes = new Map();
   (root || document).querySelectorAll('.sa-line').forEach(el => {
-    el.style.fontSize = '';
+    el.style.fontSize = ''; el.style.whiteSpace = '';
     const box = el.parentElement; if(!box) return;
+    if(!boxes.has(box)) boxes.set(box, []); boxes.get(box).push(el);
+  });
+  boxes.forEach((els, box) => {
     const cs = getComputedStyle(box);
     const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if(avail > 0 && el.scrollWidth > avail){
-      el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * avail / el.scrollWidth * 0.97) + 'px';
-    }
+    if(!(avail > 0)) return;
+    let r = 1; els.forEach(el => { if(el.scrollWidth > avail) r = Math.min(r, avail / el.scrollWidth * 0.97); });
+    if(r >= 1) return;
+    const k = Math.max(r, 0.8), fs = parseFloat(getComputedStyle(els[0]).fontSize) * k;
+    els.forEach(el => { el.style.fontSize = fs + 'px'; if(el.scrollWidth > avail) el.style.whiteSpace = 'normal'; });
   });
 }
 (function(){
@@ -55,16 +82,16 @@ function verseCardHtml(v, meta){
     const sp = (langs.sa && v.speaker.sa) || (langs.hi && v.speaker.hi) || v.speaker.hi || v.speaker.en;
     if(sp) blocks.push(`<div class="v-speaker">${sp}</div>`);
   }
-  if(langs.sa && v.sa) blocks.push(`<div class="verse-block lang-sa shloka-box"><p>${saLines(v.sa)}</p></div>`);
+  if(langs.sa && v.sa) blocks.push(saBoxHtml(v.sa, 'verse-block lang-sa shloka-box'));
   if(langs.hi && v.hi) blocks.push(`<div class="verse-block lang-hi"><p>${v.hi.replace(/\n/g,'<br>')}</p></div>`);
   if(langs.en && v.en) blocks.push(`<div class="verse-block lang-en"><p>${v.en.replace(/\n/g,'<br>')}</p></div>`);
 
   const isAdmin = window.vvIsAdmin && vvIsAdmin();
-  // Karikas are Subodhini's own verses: shown as a small cream box inside the tika, never in the mula box.
-  const karikaBox = v.karika ? `<div class="karika-box"><div class="karika-label">कारिका</div><p>${saLines(v.karika)}</p></div>` : '';
-  const tikaMode = settings.contentMode === 'tika' && v.tikas;
+  // Karikas are Subodhini's own verses: cream box inside the first shown tika (never the mula box).
+  const karikaBox = karikaHtml(v.karika);
+  const shownTikas = (settings.contentMode === 'tika' && v.tikas) ? tikaDefs().filter(t => t.available && settings.tikas[t.key] && v.tikas[t.key]) : [];
   let karikaPending = karikaBox;
-  if(v.karika && !tikaMode) blocks.push(karikaBox);
+  if(v.karika && !shownTikas.length){ blocks.push(karikaBox); karikaPending = ''; }
   let html = `
     <div class="verse-card${v.karika ? ' karika-only' : ''}" data-vkey="${meta.chapterKey}-${v.num}" data-chkey="${meta.chapterKey}">
       ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}श्लोक ${v.num}</div>`}
@@ -241,11 +268,11 @@ function verseFlowHtml(v, meta){
       const sp = (langs.sa && v.speaker.sa) || (langs.hi && v.speaker.hi) || v.speaker.hi || v.speaker.en;
       if(sp) parts.push(`<div class="flow-speaker">${sp}</div>`);
     }
-    if(langs.sa && v.sa) parts.push(`<div class="flow-sa shloka-box">${vnumTag}${saLines(v.sa)}</div>`);
+    if(langs.sa && v.sa) parts.push(v.sa.indexOf('¶') < 0 ? `<div class="flow-sa shloka-box">${vnumTag}${saLines(v.sa)}</div>` : vnumTag + saBoxHtml(v.sa, 'flow-sa shloka-box'));
     else if(vnumTag) parts.push(`<div class="flow-sa">${vnumTag}</div>`);
     if(langs.hi && v.hi) parts.push(`<span class="flow-hi">${v.hi}</span> `);
     if(langs.en && v.en) parts.push(`<span class="flow-en">${v.en}</span> `);
-    if(v.karika) parts.push(`<div class="karika-box"><div class="karika-label">कारिका</div><p>${saLines(v.karika)}</p></div>`);
+    if(v.karika) parts.push(karikaHtml(v.karika));
     if(mode === 'tika' && v.tikas){
       tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => {
         const txt = v.tikas[t.key];

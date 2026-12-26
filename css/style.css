@@ -313,6 +313,8 @@ img{ max-width:100%; }
 .karika-box{ background:#fff4c2; color:#2b2200; border:1px solid #e6cf6b; border-bottom:3px solid #d1b13a; border-radius:10px; padding:.55rem .75rem; margin:0 0 .7rem; font-family:var(--font-deva); font-size:.92em; line-height:1.7; }
 .karika-box .karika-label{ font-size:.7rem; font-weight:700; color:#8a6d00; margin-bottom:.2rem; }
 .verse-card.karika-only{ padding-bottom:.4rem; }
+.karika-prose{ margin:0 0 .7rem; }
+.karika-box + .karika-prose, .karika-prose + .karika-box{ margin-top:.2rem; }
 .verse-card.karika-only .card-actions{ display:none; }
 .tika-card .card-actions{ border-top-color: var(--teal-border); }
 
