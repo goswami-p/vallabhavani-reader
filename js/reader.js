@@ -67,7 +67,7 @@ function verseCardHtml(v, meta){
   if(v.karika && !tikaMode) blocks.push(karikaBox);
   let html = `
     <div class="verse-card${v.karika ? ' karika-only' : ''}" data-vkey="${meta.chapterKey}-${v.num}" data-chkey="${meta.chapterKey}">
-      ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}${v.karika ? 'कारिका' : 'श्लोक'} ${v.num}</div>`}
+      ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}श्लोक ${v.num}</div>`}
       ${blocks.join('')}
       <div class="card-actions">
         <button data-copy-v="${meta.chapterKey}-${v.num}" title="Copy">${ICON_COPY}</button>
@@ -245,6 +245,7 @@ function verseFlowHtml(v, meta){
     else if(vnumTag) parts.push(`<div class="flow-sa">${vnumTag}</div>`);
     if(langs.hi && v.hi) parts.push(`<span class="flow-hi">${v.hi}</span> `);
     if(langs.en && v.en) parts.push(`<span class="flow-en">${v.en}</span> `);
+    if(v.karika) parts.push(`<div class="karika-box"><div class="karika-label">कारिका</div><p>${saLines(v.karika)}</p></div>`);
     if(mode === 'tika' && v.tikas){
       tikaDefs().filter(t => t.available && settings.tikas[t.key]).forEach(t => {
         const txt = v.tikas[t.key];
@@ -1124,9 +1125,9 @@ function openFindInPage(app, book, chapters, onJump){
 
 function verseRefLabel(book, chapterKey, verseNum){
   const skandhAdhyay = chapterKey.match(/^s(\d+)a(\d+)$/);
-  if(skandhAdhyay) return `${skandhAdhyay[1]}.${skandhAdhyay[2]}.${verseNum}`;
+  if(skandhAdhyay) return verseNum ? `${skandhAdhyay[1]}.${skandhAdhyay[2]}.${verseNum}` : `${skandhAdhyay[1]}.${skandhAdhyay[2]}`;
   const adhyayOnly = chapterKey.match(/^a(\d+)$/);
-  if(adhyayOnly) return `${adhyayOnly[1]}.${verseNum}`;
+  if(adhyayOnly) return verseNum ? `${adhyayOnly[1]}.${verseNum}` : `${adhyayOnly[1]}`;
   return `${verseNum}`;
 }
 
