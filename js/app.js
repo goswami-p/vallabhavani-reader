@@ -432,6 +432,7 @@ function render(){
 
   if(parts.length === 0) return renderHome(app);
   if(parts[0] === 'reformat') return renderReformat(app);
+  if(parts[0] === 'search') return renderSearch(app, parts[1] ? decodeURIComponent(parts[1]) : '');
 
   if(parts[0] === 'book'){
     const bookId = parts[1];
@@ -495,6 +496,10 @@ function renderHome(app){
             <button data-rm="${b.key}">${ICON_CLOSE}</button>
           </div>`).join('')}
       </div>` : ''}
+    <form class="usearch" id="usearch-form" autocomplete="off">
+      <input type="search" id="usearch-input" placeholder="श्लोक या शब्द खोजें…" aria-label="खोजें">
+      <button type="submit" class="usearch-btn">${ICON_SEARCH} खोजें</button>
+    </form>
     <div class="section-title">पुस्तकें / Books</div>
     <div class="book-grid">
       ${Object.values(BOOKS).filter(b => b.id !== 'reformat').map(b => `
@@ -513,7 +518,64 @@ function renderHome(app){
   `;
   app.querySelector('#btn-settings').onclick = () => openSettingsSheet();
   app.querySelector('#btn-reformat').onclick = () => navigate('#/reformat');
+  const uf = app.querySelector('#usearch-form');
+  if(uf) uf.onsubmit = (e) => {
+    e.preventDefault();
+    const q = app.querySelector('#usearch-input').value.trim();
+    if(q) navigate(`#/search/${encodeURIComponent(q)}`);
+  };
   app.querySelectorAll('[data-rm]').forEach(btn => btn.onclick = (e) => { e.preventDefault(); removeBookmark(btn.dataset.rm); });
+}
+
+function renderSearch(app, query){
+  const withTikas = localStorage.getItem('vv-search-tikas') === '1';
+  app.innerHTML = `
+    <div class="topbar">
+      <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
+      <h1>खोज</h1>
+    </div>
+    <div class="grid-view">
+      <form class="usearch" id="usearch-form2" autocomplete="off">
+        <input type="search" id="usearch-input2" placeholder="श्लोक या शब्द खोजें…" value="${escapeHtml(query)}" aria-label="खोजें">
+        <button type="submit" class="usearch-btn">${ICON_SEARCH} खोजें</button>
+      </form>
+      <label class="usearch-opt"><input type="checkbox" id="usearch-tikas" ${withTikas ? 'checked' : ''}> टीकाओं में भी खोजें (धीमा)</label>
+      <div id="usearch-results" class="usearch-results"><p class="usearch-note">खोजा जा रहा है…${withTikas ? ' (टीकाएँ बड़ी हैं, पहली बार कुछ क्षण लगेंगे)' : ''}</p></div>
+    </div>`;
+  wireTopbar(app);
+  const go = (q) => navigate(`#/search/${encodeURIComponent(q)}`);
+  app.querySelector('#usearch-form2').onsubmit = (e) => {
+    e.preventDefault();
+    const q = app.querySelector('#usearch-input2').value.trim();
+    if(q) go(q);
+  };
+  app.querySelector('#usearch-tikas').onchange = (e) => {
+    localStorage.setItem('vv-search-tikas', e.target.checked ? '1' : '0');
+    if(query) renderSearch(app, query);
+  };
+  const box = app.querySelector('#usearch-results');
+  if(!query){ box.innerHTML = '<p class="usearch-note">ऊपर कुछ लिखकर खोजें। मात्रा, अनुस्वार, विसर्ग और रिक्त स्थान का भेद नहीं पड़ता।</p>'; return; }
+  // let the "searching…" line paint before the (synchronous) scan starts
+  setTimeout(() => {
+    let r;
+    try { r = VVSearch.search(query, withTikas); }
+    catch(err){ console.error('search', err); box.innerHTML = '<p class="usearch-note">खोज में त्रुटि हुई: ' + escapeHtml(String(err && err.message || err)) + '</p>'; return; }
+    if(!r.hits.length){
+      box.innerHTML = `<p class="usearch-note">कुछ नहीं मिला।${withTikas ? '' : ' टीकाओं में भी खोजकर देखिए।'}</p>`;
+      return;
+    }
+    const head = r.partial
+      ? `<p class="usearch-note">पूरा वाक्य नहीं मिला। इन शब्दों से मिलते-जुलते ${r.hits.length} स्थान:</p>`
+      : `<p class="usearch-note">${r.hits.length} स्थान मिले${r.hits.length >= 60 ? ' (पहले 60)' : ''}:</p>`;
+    box.innerHTML = head + r.hits.map(h => {
+      const fl = VVSearch.FIELD_LABEL[h.e.field] || (TIKA_DEFS.find(t => t.key === h.e.field) || {}).label || h.e.field;
+      const href = h.e.num ? `${h.e.href}.${h.e.num}` : h.e.href;
+      return `<a class="usearch-hit" href="${href}">
+          <span class="uh-ref">${h.e.label}${h.e.num ? ' · श्लोक ' + h.e.num : ''} <span class="uh-field">${fl}</span></span>
+          <span class="uh-text">${VVSearch.snippet(h.e, h.at, h.len)}</span>
+        </a>`;
+    }).join('');
+  }, 30);
 }
 
 function renderBookView(app, book){

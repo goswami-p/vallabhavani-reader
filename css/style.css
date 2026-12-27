@@ -747,3 +747,32 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
 .prev-verse-fab svg{ transform: rotate(180deg); }
 .prev-verse-fab:active{ transform: scale(.94); }
 .verse-card[data-vkey], .flow-p[data-vnum]{ scroll-margin-top: 64px; }
+
+/* ---------------- Universal search ---------------- */
+.usearch{ display:flex; gap:.5rem; margin:.2rem 0 .9rem; }
+.usearch input[type=search]{
+  flex:1; min-width:0; font-family:var(--font-deva); font-size:1rem;
+  padding:.72rem .9rem; border-radius:12px; border:1px solid var(--teal-border);
+  border-bottom:3px solid var(--teal-border); background:#fff; color:var(--ink);
+}
+.usearch input[type=search]:focus{ outline:none; border-color:var(--teal); border-bottom-color:var(--teal); }
+.usearch-btn{
+  flex-shrink:0; display:flex; align-items:center; gap:.4rem;
+  font-family:var(--font-deva); font-size:.95rem; font-weight:600;
+  padding:.72rem 1rem; border-radius:12px; border:none; cursor:pointer;
+  background:var(--teal); color:#fff; border-bottom:3px solid rgba(0,0,0,.28);
+}
+.usearch-btn:active{ transform:translateY(1px); border-bottom-width:2px; }
+.usearch-opt{ display:flex; align-items:center; gap:.45rem; font-size:.86rem; color:var(--ink-soft); margin-bottom:.8rem; }
+.usearch-opt input{ accent-color:var(--teal); width:16px; height:16px; }
+.usearch-note{ font-size:.88rem; color:var(--ink-soft); margin:.4rem 0 .8rem; line-height:1.7; }
+.usearch-results{ display:flex; flex-direction:column; gap:.6rem; }
+.usearch-hit{
+  display:block; text-decoration:none; color:var(--ink);
+  background:var(--card); border:1px solid var(--teal-border); border-radius:12px;
+  border-bottom:3px solid var(--teal-border); padding:.75rem .85rem;
+}
+.usearch-hit .uh-ref{ display:block; font-size:.78rem; font-weight:700; color:var(--teal); margin-bottom:.35rem; }
+.usearch-hit .uh-field{ font-weight:400; color:var(--ink-soft); }
+.usearch-hit .uh-text{ display:block; font-family:var(--font-deva); font-size:.95rem; line-height:1.75; }
+.usearch-hit mark{ background:#fff4c2; color:#2b2200; padding:0 .1em; border-radius:3px; }
