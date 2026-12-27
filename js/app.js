@@ -32,6 +32,11 @@ const TIKA_DEFS = [
   { key: 'lekha', books: ['bhagavata'], label: 'लेख', sub: 'सुबोधिनी-लेख', available: true, wrapArtifact: true },
   { key: 'tippani', books: ['bhagavata'], label: 'टिप्पणी', sub: 'श्रीगोकुलनाथकृता', available: true, wrapArtifact: true },
   { key: 'nibandha', books: ['bhagavata'], label: 'तत्त्वार्थदीपनिबन्ध', sub: 'श्रीवल्लभाचार्यकृत (भूमिका-खण्ड)', available: true, wrapArtifact: true },
+  { key: 'yojana', books: ['bhagavata'], label: 'योजना', sub: 'श्रीलाङ्गभट्टकृता', available: true, wrapArtifact: true },
+  { key: 'karikartha', books: ['bhagavata'], label: 'कारिकाव्याख्या', sub: 'कारिकार्थ', available: true, wrapArtifact: true },
+  { key: 'dipika', books: ['bhagavata'], label: 'दीपिका', sub: 'सुबोधिनी-दीपिका', available: true, wrapArtifact: true },
+  { key: 'udyota', books: ['bhagavata'], label: 'उद्योत', sub: 'सुबोधिनी-उद्योत', available: true, wrapArtifact: true },
+  { key: 'vivriti', books: ['bhagavata'], label: 'विवृति', sub: 'सुबोधिनी-विवृति', available: true, wrapArtifact: true },
   { key: 'footnotes', books: ['bhagavata'], label: 'पादटिप्पणी / अन्य टीकाएँ', sub: 'पृष्ठ के नीचे', available: true, wrapArtifact: true },
   { key: 'hindiVyakhya2', books: ['gita'], label: 'हिन्दी व्याख्या (2)', sub: 'जल्द आ रहा है', available: false },
   { key: 'gujaratiVyakhya', books: ['gita'], label: 'गुर्जर-व्याख्या', sub: 'श्रीनानूलाल गांधीकृता · जल्द आ रहा है', available: false }
