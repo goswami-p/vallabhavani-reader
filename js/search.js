@@ -80,20 +80,42 @@
            '</mark>' + esc(e.text.slice(end, to)) + (to < e.text.length ? '…' : '');
   }
 
-  /* plain phrase search */
+  /* plain phrase search.
+     Spaces are folded away for matching, so "राम" also sits inside
+     "वासुदेवपरा मखाः" — such a match straddles two words and is kept only as
+     a second-class hit, after every match that falls inside one word. */
+  function rank(e, at, len){
+    const s = e.map[at], end = e.map[Math.min(at + len, e.map.length) - 1] + 1;
+    const inside = e.text.slice(s, end);
+    if(/\s/.test(inside)) return 0;                       // straddles a space
+    const before = s > 0 ? e.text[s-1] : ' ';
+    const after = end < e.text.length ? e.text[end] : ' ';
+    const wordStart = /[\s।॥|(\[]/.test(before);
+    const wordEnd = /[\s।॥|)\]।,.;:]/.test(after) || /[\u094D\u0902\u0903]/.test(after) === false;
+    return wordStart ? (wordEnd ? 3 : 2) : 1;
+  }
   function phrase(query, opts){
     opts = opts || {};
     const q = norm(query);
     if(q.length < 2) return [];
     const limit = opts.limit || 60;
-    const entries = buildIndex(!!opts.withTikas), hits = [];
-    for(let i = 0; i < entries.length && hits.length < limit; i++){
+    const entries = buildIndex(!!opts.withTikas), good = [], weak = [];
+    for(let i = 0; i < entries.length; i++){
       const e = entries[i];
       if(!passes(e, opts.filter)) continue;
-      const at = e.n.indexOf(q);
-      if(at >= 0) hits.push({ e, at, len: q.length });
+      let at = e.n.indexOf(q), best = -1, bestR = -1, tries = 0;
+      while(at >= 0 && tries < 6){
+        const r = rank(e, at, q.length);
+        if(r > bestR){ bestR = r; best = at; }
+        if(r === 3) break;
+        at = e.n.indexOf(q, at + 1); tries++;
+      }
+      if(best < 0) continue;
+      (bestR > 0 ? good : weak).push({ e, at: best, len: q.length, r: bestR });
+      if(good.length >= limit) break;
     }
-    return hits;
+    good.sort((a, b) => b.r - a.r);
+    return good.concat(weak).slice(0, limit);
   }
 
   /* word-by-word fallback when the whole phrase is absent */
