@@ -707,9 +707,12 @@ function suggestBlock(title, note, groups){
     </div>`;
 }
 
+const BASE_FIELDS = ['sa','karika','hi','en'];
 function renderSearch(app, query){
-  const withTikas = localStorage.getItem('vv-search-tikas') === '1';
   const f = getSearchFilter();
+  // picking a tika in the filter implies searching the tikas
+  const needsTikas = f.fields.some(k => BASE_FIELDS.indexOf(k) < 0);
+  const withTikas = needsTikas || localStorage.getItem('vv-search-tikas') === '1';
   app.innerHTML = `
     <div class="topbar">
       <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
@@ -721,7 +724,7 @@ function renderSearch(app, query){
         <button type="submit" class="usearch-btn">${ICON_SEARCH} खोजें</button>
       </form>
       <div class="usearch-opts">
-        <label class="usearch-opt"><input type="checkbox" id="usearch-tikas" ${withTikas ? 'checked' : ''}> टीकाओं में भी</label>
+        <label class="usearch-opt"><input type="checkbox" id="usearch-tikas" ${withTikas ? 'checked' : ''} ${needsTikas ? 'disabled' : ''}> टीकाओं में भी</label>
         <button class="filter-btn" id="usearch-filter">${ICON_MENU} <span id="f-summary">${escapeHtml(filterSummary(f))}</span></button>
       </div>
       <div id="usearch-results" class="usearch-results"><p class="usearch-note">खोजा जा रहा है…${withTikas ? ' (टीकाएँ बड़ी हैं, पहली बार कुछ क्षण लगेंगे)' : ''}</p></div>
@@ -746,7 +749,7 @@ function renderSearch(app, query){
     try { r = VVSearch.run(query, { withTikas, filter }); }
     catch(err){ console.error('search', err); box.innerHTML = '<p class="usearch-note">खोज में त्रुटि: ' + escapeHtml(String(err && err.message || err)) + '</p>'; return; }
     const head = !r.main.length
-      ? `<p class="usearch-note">मुख्य परिणाम कुछ नहीं मिला।${withTikas ? '' : ' टीकाओं में भी खोजकर देखिए।'}</p>`
+      ? `<p class="usearch-note">कुछ नहीं मिला।${withTikas ? '' : ' टीकाओं में भी खोजकर देखिए।'}${(f.books.length || f.fields.length) ? ' (छन्नी लगी है: ' + escapeHtml(filterSummary(f)) + ')' : ''}</p>`
       : (r.partial
           ? `<p class="usearch-note">पूरा वाक्य नहीं मिला। इन शब्दों से मिलते-जुलते ${r.main.length} स्थान:</p>`
           : `<p class="usearch-note">${r.main.length} स्थान मिले${r.main.length >= 60 ? ' (पहले 60)' : ''}:</p>`);
@@ -754,8 +757,7 @@ function renderSearch(app, query){
       `<div class="usearch-section"><div class="us-head">मुख्य परिणाम</div>${head}${r.main.map(hitHtml).join('')}</div>` +
       suggestBlock('सम्भावित वर्तनी / OCR भेद', 'स्कैन में अक्सर एक अक्षर दूसरा पढ़ा जाता है — ये उसी आधार पर मिले:', r.spelling) +
       suggestBlock('विभक्ति-रूप', (r.stem ? escapeHtml(r.stem) + ' — ' : '') + 'इसी शब्द के अन्य रूप जो ग्रन्थों में मिले:', r.vibhakti) +
-      ((!r.main.length && !r.spelling.length && !r.vibhakti.length)
-        ? '<p class="usearch-note">कहीं कुछ नहीं मिला।</p>' : '');
+      '';
   }, 30);
 }
 
