@@ -399,9 +399,10 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   // reaching the page before the grid (see CLAUDE.md-adjacent lessons doc).
   app.querySelector('#btn-back').onclick = () => history.length > 1 ? history.back() : navigate(backHref);
   app.querySelector('#btn-search').onclick = () => openFindInPage(app, book, chapters, (chKey, vnum) => {
-    const idx = chapters.find(c => c.key === chKey).data.verses.findIndex(v => v.num === vnum);
+    const ch = chapters.find(c => c.key === chKey);
+    const idx = ch ? ch.data.verses.findIndex(v => v.num === vnum) : -1;
     if(idx >= 0) jumpTo(chKey, idx, 'smooth');
-  });
+  }, () => currentKey);
 
   let currentKey = startKey;
   function currentChapter(){ return chapters.find(c => c.key === currentKey); }
@@ -1096,58 +1097,80 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
 
 /* ---- Find in page: searches mula/hindi/english text across every verse in
    the current scope and jumps straight to a tapped result. ---- */
-function openFindInPage(app, book, chapters, onJump){
+function searchLevels(book, chKey){
+  // a book declares its own levels when its structure differs (prakaran/pada/sutra etc.)
+  if(book.searchLevels) return book.searchLevels;
+  const levels = [{ id: 'book', label: 'पूरा ग्रन्थ' }];
+  if(book.hasSkandh && /^s(\d+)a/.test(chKey || '')) levels.push({ id: 'skandh', label: 'यह स्कन्ध' });
+  levels.push({ id: 'chapter', label: book.hasSkandh ? 'यह अध्याय' : 'यह अध्याय' });
+  return levels;
+}
+
+function openFindInPage(app, book, chapters, onJump, currentKeyFn){
+  const chKey = (currentKeyFn && currentKeyFn()) || (chapters[0] && chapters[0].key) || '';
+  const levels = searchLevels(book, chKey);
+  const saved = localStorage.getItem('vv-find-scope');
+  const scope = levels.some(l => l.id === saved) ? saved : levels[levels.length - 1].id;
+  const withTikas = localStorage.getItem('vv-find-tikas') === '1';
   const overlay = document.createElement('div');
   overlay.className = 'sheet-overlay find-overlay';
   overlay.innerHTML = `
     <div class="sheet find-sheet">
       <div class="find-bar">
         ${ICON_SEARCH}
-        <input type="text" id="find-input" placeholder="इस पुस्तक में खोजें / Search this book…">
+        <input type="text" id="find-input" placeholder="खोजें…">
         <button class="close-x" id="find-close">${ICON_CLOSE}</button>
       </div>
+      <div class="find-scope">
+        <select id="find-where">
+          ${levels.map(l => `<option value="${l.id}" ${l.id === scope ? 'selected' : ''}>${l.label}</option>`).join('')}
+        </select>
+        <label><input type="checkbox" id="find-tikas" ${withTikas ? 'checked' : ''}> टीकाएँ</label>
+      </div>
       <div class="find-results" id="find-results"></div>
-    </div>
-  `;
+    </div>`;
   document.body.appendChild(overlay);
   const input = overlay.querySelector('#find-input');
   const results = overlay.querySelector('#find-results');
+  const where = overlay.querySelector('#find-where');
+  const tikaBox = overlay.querySelector('#find-tikas');
   input.focus();
 
-  function highlight(escapedText, rawQuery){
-    const re = new RegExp('(' + rawQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
-    return escapedText.replace(re, '<mark>$1</mark>');
-  }
-
-  function search(q){
-    q = q.trim();
-    if(q.length < 2){ results.innerHTML = ''; return; }
-    const qLower = q.toLowerCase();
-    const hits = [];
-    outer:
-    for(const ch of chapters){
-      for(const v of ch.data.verses){
-        const hitField = [v.sa, v.hi, v.en].filter(Boolean).find(f => f.toLowerCase().includes(qLower));
-        if(hitField){
-          hits.push({ chKey: ch.key, chLabel: ch.label, vnum: v.num, snippet: hitField });
-          if(hits.length >= 50) break outer;
-        }
-      }
+  function filterFor(){
+    const f = { books: [book.id] };
+    if(where.value === 'chapter') f.chKey = chKey;
+    else if(where.value === 'skandh'){
+      const m = (chKey || '').match(/^s(\d+)a/);
+      if(m) f.skandh = parseInt(m[1], 10);
     }
-    if(!hits.length){ results.innerHTML = `<div class="find-empty">कोई परिणाम नहीं मिला / No matches</div>`; return; }
-    results.innerHTML = hits.map(h => `
-      <button class="find-result" data-ch="${h.chKey}" data-v="${h.vnum}">
-        <div class="find-result-ref">${h.chLabel} · श्लोक ${h.vnum}</div>
-        <div class="find-result-snippet">${highlight(escapeHtml(h.snippet), q)}</div>
-      </button>`).join('');
-    results.querySelectorAll('.find-result').forEach(b => b.onclick = () => {
-      overlay.remove();
-      onJump(b.dataset.ch, parseInt(b.dataset.v, 10));
-    });
+    return f;
   }
-
+  function search(q){
+    q = (q || '').trim();
+    if(q.length < 2){ results.innerHTML = ''; return; }
+    results.innerHTML = `<div class="find-empty">खोजा जा रहा है…</div>`;
+    setTimeout(() => {
+      let hits = [];
+      try { hits = VVSearch.phrase(q, { withTikas: tikaBox.checked, filter: filterFor(), limit: 50 }); }
+      catch(e){ results.innerHTML = `<div class="find-empty">त्रुटि</div>`; return; }
+      if(!hits.length){ results.innerHTML = `<div class="find-empty">कोई परिणाम नहीं मिला / No matches</div>`; return; }
+      results.innerHTML = hits.map((h, i) => `
+        <button class="find-result" data-i="${i}">
+          <div class="find-result-ref">${h.e.label}${h.e.num ? ' · श्लोक ' + h.e.num : ''}</div>
+          <div class="find-result-snippet">${VVSearch.snippet(h.e, h.at, h.len)}</div>
+        </button>`).join('');
+      results.querySelectorAll('.find-result').forEach(btn => btn.onclick = () => {
+        const h = hits[+btn.dataset.i];
+        overlay.remove();
+        if(chapters.some(c => c.key === h.e.chKey)) onJump(h.e.chKey, h.e.num);
+        else navigate(h.e.num ? `${h.e.href}.${h.e.num}` : h.e.href);
+      });
+    }, 20);
+  }
   let debounceTimer;
-  input.oninput = () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(() => search(input.value), 150); };
+  input.oninput = () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(() => search(input.value), 220); };
+  where.onchange = () => { localStorage.setItem('vv-find-scope', where.value); search(input.value); };
+  tikaBox.onchange = () => { localStorage.setItem('vv-find-tikas', tikaBox.checked ? '1' : '0'); search(input.value); };
   overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
   overlay.querySelector('#find-close').onclick = () => overlay.remove();
 }

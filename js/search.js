@@ -1,22 +1,21 @@
-/* Universal search across every loaded book (mula + anuvad, optionally the tikas).
-   Devanagari-tolerant: anusvara vs nasal+virama, visarga, avagraha, nukta,
-   accents, dandas, digits and spaces are all folded away before matching, so
-   "जनो जातु" finds "न वै जनो जातु कथञ्चनाव्रजेन्" whatever the spelling. */
+/* Universal search: main results + suggested spellings/OCR variants + vibhakti forms.
+   Devanagari-tolerant — anusvara vs parasavarna (अहंकार = अहङ्कार), visarga,
+   avagraha, nukta, accents, dandas, digits and spaces are folded before matching. */
 (function(){
   const CONS = /[\u0915-\u0939\u0958-\u095F\u0979-\u097F]/;
   const DROP = /[\s।॥|.,;:'"“”‘’\-–—()\[\]{}*_`~!?<>\/\\@#$%^&+=०-९0-9]/;
   const NASAL = 'ङञणनम';
+  const VIRAMA = '\u094D';
 
-  // normalized string + map from each normalized char back to its source index
   function normMap(src){
     const s = (src || '').normalize('NFC');
     const out = [], map = [];
     for(let i = 0; i < s.length; i++){
       const c = s[i], cc = s.charCodeAt(i);
       if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) ||
-         cc === 0x093C || cc === 0x093D || cc === 0x0903) continue;      // zw, accents, nukta, avagraha, visarga
-      if(NASAL.indexOf(c) >= 0 && s[i+1] === '\u094D' && CONS.test(s[i+2] || '')){
-        out.push('\u0902'); map.push(i); i++; continue;                   // ञ्च -> ंच
+         cc === 0x093C || cc === 0x093D || cc === 0x0903) continue;
+      if(NASAL.indexOf(c) >= 0 && s[i+1] === VIRAMA && CONS.test(s[i+2] || '')){
+        out.push('\u0902'); map.push(i); i++; continue;
       }
       if(DROP.test(c)) continue;
       out.push(c.toLowerCase()); map.push(i);
@@ -48,18 +47,29 @@
       try { chapters = buildScope(book.id); } catch(e){ return; }
       chapters.forEach(ch => {
         if(!ch.data || !ch.data.verses) return;
+        const m = ch.key.match(/^s(\d+)a/);
+        const skandh = m ? parseInt(m[1], 10) : null;
         ch.data.verses.forEach(v => {
           partsOf(v, withTikas).forEach(([field, text]) => {
             const nm = normMap(text);
             if(!nm.n) return;
-            entries.push({ bookId: book.id, label: ch.label, href: ch.href, num: v.num,
-                           field, text, n: nm.n, map: nm.map });
+            entries.push({ bookId: book.id, skandh, chKey: ch.key, label: ch.label,
+                           href: ch.href, num: v.num, field, text, n: nm.n, map: nm.map });
           });
         });
       });
     });
     cache[key] = entries;
     return entries;
+  }
+
+  function passes(e, f){
+    if(!f) return true;
+    if(f.books && f.books.length && f.books.indexOf(e.bookId) < 0) return false;
+    if(f.fields && f.fields.length && f.fields.indexOf(e.field) < 0) return false;
+    if(f.skandh && e.skandh !== f.skandh) return false;
+    if(f.chKey && e.chKey !== f.chKey) return false;
+    return true;
   }
 
   function snippet(e, at, len){
@@ -70,35 +80,149 @@
            '</mark>' + esc(e.text.slice(end, to)) + (to < e.text.length ? '…' : '');
   }
 
-  function search(query, withTikas, limit){
-    limit = limit || 60;
+  /* plain phrase search */
+  function phrase(query, opts){
+    opts = opts || {};
     const q = norm(query);
-    if(q.length < 2) return { hits: [], partial: false, words: [] };
-    const entries = buildIndex(withTikas);
-    const hits = [];
+    if(q.length < 2) return [];
+    const limit = opts.limit || 60;
+    const entries = buildIndex(!!opts.withTikas), hits = [];
     for(let i = 0; i < entries.length && hits.length < limit; i++){
-      const at = entries[i].n.indexOf(q);
-      if(at >= 0) hits.push({ e: entries[i], at, len: q.length, score: 100 });
-    }
-    if(hits.length) return { hits, partial: false, words: [] };
-
-    // nothing matched the whole phrase: fall back to the words of the query
-    const words = query.split(/\s+/).map(norm).filter(w => w.length >= 3);
-    if(!words.length) return { hits: [], partial: false, words: [] };
-    const found = [];
-    for(let i = 0; i < entries.length; i++){
       const e = entries[i];
-      let hitCount = 0, best = -1, bestLen = 0;
-      for(const w of words){
-        const at = e.n.indexOf(w);
-        if(at >= 0){ hitCount++; if(best < 0 || w.length > bestLen){ best = at; bestLen = w.length; } }
-      }
-      if(hitCount) found.push({ e, at: best, len: bestLen, score: hitCount });
+      if(!passes(e, opts.filter)) continue;
+      const at = e.n.indexOf(q);
+      if(at >= 0) hits.push({ e, at, len: q.length });
     }
-    found.sort((a, b) => b.score - a.score || b.len - a.len);
-    return { hits: found.slice(0, limit), partial: true, words };
+    return hits;
   }
 
-  window.VVSearch = { search, snippet, norm, FIELD_LABEL,
+  /* word-by-word fallback when the whole phrase is absent */
+  function byWords(query, opts){
+    opts = opts || {};
+    const words = query.split(/\s+/).map(norm).filter(w => w.length >= 3);
+    if(!words.length) return [];
+    const entries = buildIndex(!!opts.withTikas), found = [];
+    for(let i = 0; i < entries.length; i++){
+      const e = entries[i];
+      if(!passes(e, opts.filter)) continue;
+      let count = 0, best = -1, bestLen = 0;
+      for(const w of words){
+        const at = e.n.indexOf(w);
+        if(at >= 0){ count++; if(best < 0 || w.length > bestLen){ best = at; bestLen = w.length; } }
+      }
+      if(count) found.push({ e, at: best, len: bestLen, score: count });
+    }
+    found.sort((a, b) => b.score - a.score || b.len - a.len);
+    return found.slice(0, opts.limit || 60);
+  }
+
+  /* ---------- spelling / OCR variants ----------
+     Anusvara vs parasavarna and visarga already fold away in matching, so these
+     are only the shape-confusions a scan actually makes. */
+  const SWAPS = [
+    ['ऽ', 'ड', 'अवग्रह ↔ ड'],
+    ['ङ', 'ड', 'ङ ↔ ड'],
+    ['ङ', 'ड़', 'ङ ↔ ड़'],
+    ['ष', 'प', 'ष ↔ प'],
+    ['ष', 'ए', 'ष ↔ ए'],
+    ['श', 'स', 'श ↔ स'],
+    ['श', 'ष', 'श ↔ ष'],
+    ['स', 'ष', 'स ↔ ष'],
+    ['ब', 'व', 'ब ↔ व'],
+    ['घ', 'ध', 'घ ↔ ध'],
+    ['भ', 'म', 'भ ↔ म'],
+    ['ण', 'न', 'ण ↔ न'],
+    ['ळ', 'ल', 'ळ ↔ ल'],
+    ['छ', 'च्छ', 'छ ↔ च्छ'],
+    ['ज्ञ', 'ग्य', 'ज्ञ ↔ ग्य'],
+    ['क्ष', 'क्श', 'क्ष ↔ क्श'],
+    ['ृ', 'ि', 'ृ ↔ ि'],
+    ['ॄ', 'ी', 'ॄ ↔ ी'],
+    ['द्ध', 'ध्द', 'द्ध ↔ ध्द'],
+    ['त्त', 'त', 'त्त ↔ त']
+  ];
+  function swapAll(s, a, b){
+    if(s.indexOf(a) < 0 && s.indexOf(b) < 0) return null;
+    // swap both ways at once so अ↔ब is one variant, not two
+    const TMP = '\uE000';
+    return s.split(a).join(TMP).split(b).join(a).split(TMP).join(b);
+  }
+  function spellingVariants(query){
+    const out = [], seen = { [norm(query)]: 1 };
+    SWAPS.forEach(([a, b, label]) => {
+      const v = swapAll(query, a, b);
+      if(v && !seen[norm(v)]){ seen[norm(v)] = 1; out.push({ q: v, label }); }
+    });
+    const noHalant = query.split(VIRAMA).join('');
+    if(!seen[norm(noHalant)]){ seen[norm(noHalant)] = 1; out.push({ q: noHalant, label: 'हलन्त रहित' }); }
+    // collapse a doubled consonant: क्क -> क
+    const single = query.replace(new RegExp('([\\u0915-\\u0939])' + VIRAMA + '\\1', 'g'), '$1');
+    if(!seen[norm(single)]){ seen[norm(single)] = 1; out.push({ q: single, label: 'द्वित्व रहित' }); }
+    return out;
+  }
+
+  /* ---------- vibhakti (case) forms ---------- */
+  const PRONOUNS = [
+    ['तद् (पुं.)', ['सः','तौ','ते','तम्','तान्','तेन','ताभ्याम्','तैः','तस्मै','तेभ्यः','तस्मात्','तस्य','तेषाम्','तस्मिन्','तेषु']],
+    ['तद् (स्त्री.)', ['सा','ते','ताः','ताम्','तया','ताभ्याम्','ताभिः','तस्यै','ताभ्यः','तस्याः','तासाम्','तस्याम्','तासु']],
+    ['तद् (नपुं.)', ['तत्','ते','तानि','तेन','तस्मै','तस्मात्','तस्य','तस्मिन्']],
+    ['एतद्', ['एषः','एषा','एतत्','एतम्','एताम्','एतेन','एतस्मै','एतस्मात्','एतस्य','एतस्मिन्','एते','एतानि','एतेषाम्','एतेषु']],
+    ['इदम्', ['अयम्','इयम्','इदम्','इमम्','इमाम्','अनेन','अस्मै','अस्मात्','अस्य','अस्मिन्','इमे','इमानि','एषाम्','एषु']],
+    ['यद्', ['यः','या','यत्','यम्','याम्','येन','यस्मै','यस्मात्','यस्य','यस्मिन्','ये','यानि','येषाम्','येषु']],
+    ['किम्', ['कः','का','किम्','कम्','केन','कस्मै','कस्मात्','कस्य','कस्मिन्','के','कानि','केषाम्','केषु']],
+    ['अस्मद्', ['अहम्','आवाम्','वयम्','माम्','अस्मान्','मया','अस्माभिः','मह्यम्','अस्मभ्यम्','मत्','अस्मत्','मम','अस्माकम्','मयि','अस्मासु']],
+    ['युष्मद्', ['त्वम्','युवाम्','यूयम्','त्वाम्','युष्मान्','त्वया','युष्माभिः','तुभ्यम्','युष्मभ्यम्','त्वत्','युष्मत्','तव','युष्माकम्','त्वयि','युष्मासु']]
+  ];
+  // endings stripped to find a stem, longest first
+  const ENDINGS = ['ेभ्यः','ाभ्याम्','ानाम्','ीनाम्','ूनाम्','ाभिः','ाभ्यः','ासु','ेषु','ाणाम्','ैः','ान्','ाः','ाम्','ाय','ात्','स्य','ेन','े','ौ','ः','म्','ा','ि','ी','ु','ू'];
+  const A_STEM = ['ः','ौ','ाः','म्','ान्','ेन','ाभ्याम्','ैः','ाय','ेभ्यः','ात्','स्य','ानाम्','े','ेषु'];
+  const AA_STEM = ['ा','े','ाः','ाम्','या','ाभ्याम्','ाभिः','ायै','ाभ्यः','ायाः','ानाम्','ायाम्','ासु'];
+  function vibhaktiForms(query){
+    const w = query.trim().split(/\s+/)[0] || '';
+    if(!w) return null;
+    const nw = norm(w);
+    for(const [name, forms] of PRONOUNS){
+      if(forms.some(f => norm(f) === nw))
+        return { kind: name, forms: forms.filter(f => norm(f) !== nw) };
+    }
+    if(nw.length < 3) return null;
+    let stem = w.normalize('NFC');
+    for(const e of ENDINGS){ if(stem.length - e.length >= 2 && stem.endsWith(e)){ stem = stem.slice(0, -e.length); break; } }
+    if(stem.length < 2) return null;
+    const set = /[ाीे]$/.test(stem) ? AA_STEM : A_STEM;
+    const base = /[ाीे]$/.test(stem) ? stem.slice(0, -1) : stem;
+    const forms = set.map(e => base + e).filter(f => norm(f) !== nw);
+    return { kind: stem + ' के रूप', forms: forms };
+  }
+
+  /* ---------- the whole search ---------- */
+  function run(query, opts){
+    opts = opts || {};
+    const main = phrase(query, opts);
+    const res = { main, partial: false, spelling: [], vibhakti: [], stem: '' };
+    if(!main.length){
+      const w = byWords(query, opts);
+      if(w.length){ res.main = w; res.partial = true; }
+    }
+    if(opts.suggest === false) return res;
+    const sOpts = Object.assign({}, opts, { limit: 3 });
+    spellingVariants(query).forEach(v => {
+      if(res.spelling.length >= 6) return;
+      const hits = phrase(v.q, sOpts);
+      if(hits.length) res.spelling.push({ q: v.q, label: v.label, hits });
+    });
+    const vf = vibhaktiForms(query);
+    if(vf){
+      res.stem = vf.kind;
+      vf.forms.forEach(f => {
+        if(res.vibhakti.length >= 8) return;
+        const hits = phrase(f, sOpts);
+        if(hits.length) res.vibhakti.push({ q: f, label: f, hits });
+      });
+    }
+    return res;
+  }
+
+  window.VVSearch = { run, phrase, snippet, norm, FIELD_LABEL, buildIndex,
                       clear(){ cache.mula = null; cache.full = null; } };
 })();

@@ -527,8 +527,189 @@ function renderHome(app){
   app.querySelectorAll('[data-rm]').forEach(btn => btn.onclick = (e) => { e.preventDefault(); removeBookmark(btn.dataset.rm); });
 }
 
+/* ---------------- Universal search view ---------------- */
+/* Which fields each book has, and how they nest in the filter menu.
+   Keys that no loaded book actually uses are dropped when the tree is built. */
+const SEARCH_TREE = {
+  bhagavata: [
+    { key: 'sa', label: 'मूल श्लोक' },
+    { key: 'karika', label: 'कारिका' },
+    { key: 'subodhini', label: 'सुबोधिनी', children: ['prakasha','lekha','tippani','yojana','karikartha','dipika','vivriti','sukshma','footnotes'] },
+    { key: 'nibandha', label: 'तत्त्वार्थदीप निबन्ध', children: ['shastrartha','sarvanirnaya','bhagavatartha'] },
+    { key: 'hi', label: 'हिन्दी अनुवाद' },
+    { key: 'en', label: 'English' }
+  ],
+  gita: [
+    { key: 'sa', label: 'मूल श्लोक' },
+    { key: 'amritaTarangini', label: 'अमृततरङ्गिणी' },
+    { key: 'tattvadipika', label: 'तत्त्वदीपिका' },
+    { key: 'atHindiVyakhya', label: 'अमृततरङ्गिणी हिन्दी व्याख्या' },
+    { key: 'hi', label: 'हिन्दी अनुवाद' },
+    { key: 'en', label: 'English' }
+  ]
+};
+function fieldLabel(key){
+  return VVSearch.FIELD_LABEL[key] || (TIKA_DEFS.find(t => t.key === key) || {}).label || key;
+}
+/* field keys that really occur, per book */
+function presentFields(){
+  const map = {};
+  Object.values(BOOKS).forEach(b => {
+    if(b.id === 'reformat') return;
+    const set = {};
+    let chs = [];
+    try { chs = buildScope(b.id); } catch(e){ chs = []; }
+    chs.forEach(ch => (ch.data && ch.data.verses || []).forEach(v => {
+      if(v.sa) set.sa = 1;
+      if(v.karika) set.karika = 1;
+      if(v.hi) set.hi = 1;
+      if(v.en) set.en = 1;
+      if(v.tikas) Object.keys(v.tikas).forEach(k => { if(v.tikas[k]) set[k] = 1; });
+    }));
+    map[b.id] = set;
+  });
+  return map;
+}
+let SEARCH_FIELDS_CACHE = null;
+function buildFilterTree(){
+  if(SEARCH_FIELDS_CACHE) return SEARCH_FIELDS_CACHE;
+  const present = presentFields();
+  const tree = [];
+  Object.values(BOOKS).forEach(b => {
+    if(b.id === 'reformat') return;
+    const have = present[b.id] || {};
+    const spec = SEARCH_TREE[b.id] || Object.keys(have).map(k => ({ key: k, label: fieldLabel(k) }));
+    const kids = [];
+    spec.forEach(n => {
+      const childKeys = (n.children || []).filter(k => have[k]);
+      if(!have[n.key] && !childKeys.length) return;
+      kids.push({ key: n.key, label: n.label || fieldLabel(n.key), bookId: b.id,
+                  children: childKeys.map(k => ({ key: k, label: fieldLabel(k), bookId: b.id })) });
+    });
+    if(kids.length) tree.push({ bookId: b.id, label: b.title.hi, children: kids });
+  });
+  SEARCH_FIELDS_CACHE = tree;
+  return tree;
+}
+function allKeysOf(node){
+  const out = [node.key];
+  (node.children || []).forEach(c => out.push(c.key));
+  return out.filter(Boolean);
+}
+/* chosen = { books: [], fields: [] }; empty means "everything" */
+function getSearchFilter(){
+  try { return JSON.parse(localStorage.getItem('vv-search-filter')) || { books: [], fields: [] }; }
+  catch(e){ return { books: [], fields: [] }; }
+}
+function setSearchFilter(f){ localStorage.setItem('vv-search-filter', JSON.stringify(f)); }
+function filterSummary(f){
+  if(!f.books.length && !f.fields.length) return 'सब कुछ';
+  const bits = [];
+  f.books.forEach(b => bits.push((BOOKS[b] && BOOKS[b].title.hi) || b));
+  f.fields.slice(0, 3).forEach(k => bits.push(fieldLabel(k)));
+  if(f.fields.length > 3) bits.push(`+${f.fields.length - 3}`);
+  return bits.join(', ');
+}
+
+function openFilterMenu(onDone){
+  const f = getSearchFilter();
+  const sel = { books: f.books.slice(), fields: f.fields.slice() };
+  const tree = buildFilterTree();
+  const overlay = document.createElement('div');
+  overlay.className = 'sheet-overlay filter-overlay';
+  overlay.innerHTML = `
+    <div class="sheet filter-sheet">
+      <div class="filter-head">
+        <button class="close-x" id="f-back" style="visibility:hidden">${ICON_CHEVRON_LEFT}</button>
+        <strong id="f-title">कहाँ खोजें</strong>
+        <button class="close-x" id="f-close">${ICON_CLOSE}</button>
+      </div>
+      <div class="filter-panel" id="f-panel"></div>
+      <div class="filter-foot">
+        <button class="usearch-btn ghost" id="f-clear">सब हटाएँ</button>
+        <button class="usearch-btn" id="f-ok">लागू करें</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const panel = overlay.querySelector('#f-panel');
+  const titleEl = overlay.querySelector('#f-title');
+  const backBtn = overlay.querySelector('#f-back');
+  const stack = [{ title: 'कहाँ खोजें', nodes: tree.map(b => ({ kind: 'book', node: b })) }];
+
+  const isOn = (it) => it.kind === 'book'
+    ? sel.books.indexOf(it.node.bookId) >= 0
+    : sel.fields.indexOf(it.node.key) >= 0;
+  function toggle(it){
+    if(it.kind === 'book'){
+      const i = sel.books.indexOf(it.node.bookId);
+      if(i >= 0) sel.books.splice(i, 1); else sel.books.push(it.node.bookId);
+    } else {
+      const keys = allKeysOf(it.node);
+      const on = sel.fields.indexOf(it.node.key) >= 0;
+      keys.forEach(k => {
+        const i = sel.fields.indexOf(k);
+        if(on){ if(i >= 0) sel.fields.splice(i, 1); }
+        else if(i < 0) sel.fields.push(k);
+      });
+    }
+    draw();
+  }
+  function draw(){
+    const top = stack[stack.length - 1];
+    titleEl.textContent = top.title;
+    backBtn.style.visibility = stack.length > 1 ? 'visible' : 'hidden';
+    panel.innerHTML = top.nodes.map((it, i) => {
+      const kids = (it.node.children || []).length;
+      return `<div class="filter-row">
+        <button class="f-dot ${isOn(it) ? 'on' : ''}" data-t="${i}" aria-label="चुनें"></button>
+        <span class="f-label">${it.node.label}</span>
+        ${kids ? `<button class="f-arrow" data-d="${i}" aria-label="भीतर जाएँ">${ICON_CHEVRON_RIGHT}</button>` : ''}
+      </div>`;
+    }).join('');
+    panel.querySelectorAll('[data-t]').forEach(b => b.onclick = () => toggle(top.nodes[+b.dataset.t]));
+    panel.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+      const it = top.nodes[+b.dataset.d];
+      const nodes = it.node.children.map(c => ({ kind: 'field', node: c }));
+      stack.push({ title: it.node.label, nodes });
+      panel.classList.remove('slide'); void panel.offsetWidth; panel.classList.add('slide');
+      draw();
+    });
+  }
+  backBtn.onclick = () => { if(stack.length > 1){ stack.pop(); draw(); } };
+  overlay.querySelector('#f-clear').onclick = () => { sel.books = []; sel.fields = []; draw(); };
+  overlay.querySelector('#f-close').onclick = () => overlay.remove();
+  overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
+  overlay.querySelector('#f-ok').onclick = () => { setSearchFilter(sel); overlay.remove(); onDone && onDone(); };
+  draw();
+}
+
+function hitHtml(h){
+  const href = h.e.num ? `${h.e.href}.${h.e.num}` : h.e.href;
+  return `<a class="usearch-hit" href="${href}">
+      <span class="uh-ref">${h.e.label}${h.e.num ? ' · श्लोक ' + h.e.num : ''} <span class="uh-field">${fieldLabel(h.e.field)}</span></span>
+      <span class="uh-text">${VVSearch.snippet(h.e, h.at, h.len)}</span>
+    </a>`;
+}
+function suggestBlock(title, note, groups){
+  if(!groups.length) return '';
+  return `<div class="usearch-section">
+      <div class="us-head">${title}</div>
+      <p class="usearch-note">${note}</p>
+      ${groups.map(g => `
+        <div class="us-group">
+          <div class="us-group-head">
+            <span class="us-word">${escapeHtml(g.q)}</span>
+            ${g.label && g.label !== g.q ? `<span class="us-why">${escapeHtml(g.label)}</span>` : ''}
+            <a class="us-more" href="#/search/${encodeURIComponent(g.q)}">सब देखें</a>
+          </div>
+          ${g.hits.map(hitHtml).join('')}
+        </div>`).join('')}
+    </div>`;
+}
+
 function renderSearch(app, query){
   const withTikas = localStorage.getItem('vv-search-tikas') === '1';
+  const f = getSearchFilter();
   app.innerHTML = `
     <div class="topbar">
       <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
@@ -539,7 +720,10 @@ function renderSearch(app, query){
         <input type="search" id="usearch-input2" placeholder="श्लोक या शब्द खोजें…" value="${escapeHtml(query)}" aria-label="खोजें">
         <button type="submit" class="usearch-btn">${ICON_SEARCH} खोजें</button>
       </form>
-      <label class="usearch-opt"><input type="checkbox" id="usearch-tikas" ${withTikas ? 'checked' : ''}> टीकाओं में भी खोजें (धीमा)</label>
+      <div class="usearch-opts">
+        <label class="usearch-opt"><input type="checkbox" id="usearch-tikas" ${withTikas ? 'checked' : ''}> टीकाओं में भी</label>
+        <button class="filter-btn" id="usearch-filter">${ICON_MENU} <span id="f-summary">${escapeHtml(filterSummary(f))}</span></button>
+      </div>
       <div id="usearch-results" class="usearch-results"><p class="usearch-note">खोजा जा रहा है…${withTikas ? ' (टीकाएँ बड़ी हैं, पहली बार कुछ क्षण लगेंगे)' : ''}</p></div>
     </div>`;
   wireTopbar(app);
@@ -551,30 +735,27 @@ function renderSearch(app, query){
   };
   app.querySelector('#usearch-tikas').onchange = (e) => {
     localStorage.setItem('vv-search-tikas', e.target.checked ? '1' : '0');
-    if(query) renderSearch(app, query);
+    renderSearch(app, query);
   };
+  app.querySelector('#usearch-filter').onclick = () => openFilterMenu(() => renderSearch(app, query));
   const box = app.querySelector('#usearch-results');
-  if(!query){ box.innerHTML = '<p class="usearch-note">ऊपर कुछ लिखकर खोजें। मात्रा, अनुस्वार, विसर्ग और रिक्त स्थान का भेद नहीं पड़ता।</p>'; return; }
-  // let the "searching…" line paint before the (synchronous) scan starts
+  if(!query){ box.innerHTML = '<p class="usearch-note">ऊपर कुछ लिखकर खोजें। अनुस्वार–परसवर्ण (अहंकार = अहङ्कार), विसर्ग, अवग्रह, मात्रा-चिह्न और रिक्त स्थान का भेद अपने आप मिटा दिया जाता है।</p>'; return; }
   setTimeout(() => {
     let r;
-    try { r = VVSearch.search(query, withTikas); }
-    catch(err){ console.error('search', err); box.innerHTML = '<p class="usearch-note">खोज में त्रुटि हुई: ' + escapeHtml(String(err && err.message || err)) + '</p>'; return; }
-    if(!r.hits.length){
-      box.innerHTML = `<p class="usearch-note">कुछ नहीं मिला।${withTikas ? '' : ' टीकाओं में भी खोजकर देखिए।'}</p>`;
-      return;
-    }
-    const head = r.partial
-      ? `<p class="usearch-note">पूरा वाक्य नहीं मिला। इन शब्दों से मिलते-जुलते ${r.hits.length} स्थान:</p>`
-      : `<p class="usearch-note">${r.hits.length} स्थान मिले${r.hits.length >= 60 ? ' (पहले 60)' : ''}:</p>`;
-    box.innerHTML = head + r.hits.map(h => {
-      const fl = VVSearch.FIELD_LABEL[h.e.field] || (TIKA_DEFS.find(t => t.key === h.e.field) || {}).label || h.e.field;
-      const href = h.e.num ? `${h.e.href}.${h.e.num}` : h.e.href;
-      return `<a class="usearch-hit" href="${href}">
-          <span class="uh-ref">${h.e.label}${h.e.num ? ' · श्लोक ' + h.e.num : ''} <span class="uh-field">${fl}</span></span>
-          <span class="uh-text">${VVSearch.snippet(h.e, h.at, h.len)}</span>
-        </a>`;
-    }).join('');
+    const filter = { books: f.books, fields: f.fields };
+    try { r = VVSearch.run(query, { withTikas, filter }); }
+    catch(err){ console.error('search', err); box.innerHTML = '<p class="usearch-note">खोज में त्रुटि: ' + escapeHtml(String(err && err.message || err)) + '</p>'; return; }
+    const head = !r.main.length
+      ? `<p class="usearch-note">मुख्य परिणाम कुछ नहीं मिला।${withTikas ? '' : ' टीकाओं में भी खोजकर देखिए।'}</p>`
+      : (r.partial
+          ? `<p class="usearch-note">पूरा वाक्य नहीं मिला। इन शब्दों से मिलते-जुलते ${r.main.length} स्थान:</p>`
+          : `<p class="usearch-note">${r.main.length} स्थान मिले${r.main.length >= 60 ? ' (पहले 60)' : ''}:</p>`);
+    box.innerHTML =
+      `<div class="usearch-section"><div class="us-head">मुख्य परिणाम</div>${head}${r.main.map(hitHtml).join('')}</div>` +
+      suggestBlock('सम्भावित वर्तनी / OCR भेद', 'स्कैन में अक्सर एक अक्षर दूसरा पढ़ा जाता है — ये उसी आधार पर मिले:', r.spelling) +
+      suggestBlock('विभक्ति-रूप', (r.stem ? escapeHtml(r.stem) + ' — ' : '') + 'इसी शब्द के अन्य रूप जो ग्रन्थों में मिले:', r.vibhakti) +
+      ((!r.main.length && !r.spelling.length && !r.vibhakti.length)
+        ? '<p class="usearch-note">कहीं कुछ नहीं मिला।</p>' : '');
   }, 30);
 }
 
