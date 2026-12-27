@@ -92,9 +92,9 @@ function verseCardHtml(v, meta){
   const shownTikas = (settings.contentMode === 'tika' && v.tikas) ? tikaDefs().filter(t => t.available && settings.tikas[t.key] && v.tikas[t.key]) : [];
   let karikaPending = karikaBox;
   if(v.karika && !shownTikas.length){ blocks.push(karikaBox); karikaPending = ''; }
-  const anyTika = v.tikas && Object.keys(v.tikas).some(k => v.tikas[k]);
-  if(!blocks.length && !karikaPending && !(settings.contentMode === 'tika' && anyTika)) return '';
-  let html = `
+  // nothing of its own to show (a karika card whose box went into the tika below): no empty box
+  const emptyCard = !blocks.length && (v.noNum || !v.num);
+  let html = emptyCard ? '' : `
     <div class="verse-card${v.karika ? ' karika-only' : ''}" data-vkey="${meta.chapterKey}-${v.num}" data-chkey="${meta.chapterKey}">
       ${v.noNum ? '' : `<div class="v-num">${meta.chapterLabel ? meta.chapterLabel + ' · ' : ''}श्लोक ${v.num}</div>`}
       ${blocks.join('')}
