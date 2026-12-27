@@ -456,7 +456,10 @@ function render(){
       if(parts[4] === 'adhyay'){
         // parts[5] is "N" (chapter only) or "N.V" (deep link to verse V of chapter N)
         const [aStr, vStr] = parts[5].split('.');
-        return renderReader(app, book, sk, `s${sk}a${parseInt(aStr,10)}`, vStr ? parseInt(vStr,10) : null);
+        const aNum = parseInt(aStr, 10);
+        // a chapter whose text isn't in the build yet: say so, don't fall back to chapter 1
+        if(!getAdhyay(book.id, sk, aNum)) return renderMissingAdhyay(app, book, sk, aNum);
+        return renderReader(app, book, sk, `s${sk}a${aNum}`, vStr ? parseInt(vStr,10) : null);
       }
     }
     if(!book.hasSkandh && parts[2] === 'adhyay'){
@@ -543,6 +546,20 @@ function renderBookView(app, book){
   `;
   wireTopbar(app);
   app.querySelector('#btn-read-all').onclick = () => navigate(`#/book/${book.id}/read`);
+}
+
+function renderMissingAdhyay(app, book, skandhNum, adhyayNum){
+  app.innerHTML = `
+    <div class="topbar">
+      <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
+      <h1>${book.skandhTitles.hi[skandhNum-1]} · अध्याय ${adhyayNum}</h1>
+    </div>
+    <div class="grid-view">
+      <p style="padding:1.2rem 0;line-height:1.8">इस अध्याय का पाठ अभी तैयार नहीं है। जल्द आ रहा है।</p>
+      <button class="read-all-btn" id="btn-sk">${ICON_BOOK_READ} ${book.skandhTitles.hi[skandhNum-1]} की अध्याय-सूची</button>
+    </div>`;
+  wireTopbar(app);
+  app.querySelector('#btn-sk').onclick = () => navigate(`#/book/${book.id}/skandh/${skandhNum}`);
 }
 
 function renderSkandhView(app, book, skandhNum){
