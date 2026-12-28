@@ -7,18 +7,43 @@
   const NASAL = 'ङञणनम';
   const VIRAMA = '\u094D';
 
+  const SIBIL = 'सरष';                       // word-final स् र् ष् = visarga = ो (visarga sandhi)
+  const MARKS = /[\u093E-\u094C\u094E\u094F\u0955-\u0957\u0962\u0963\u0902\u0903\u0901\u094D]/;
+  function wordEndsAt(s, i){                 // is the akshara ending at i the end of a pada?
+    for(let j = i + 1; j < s.length; j++){
+      const c = s[j], cc = s.charCodeAt(j);
+      if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) || cc === 0x093C) continue;
+      if(MARKS.test(c)) return false;
+      return DROP.test(c);
+    }
+    return true;
+  }
   function normMap(src){
     const s = (src || '').normalize('NFC');
     const out = [], map = [];
+    let inWord = 0;                           // significant chars emitted for the current pada
     for(let i = 0; i < s.length; i++){
       const c = s[i], cc = s.charCodeAt(i);
       if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) ||
-         cc === 0x093C || cc === 0x093D || cc === 0x0903) continue;
-      if(NASAL.indexOf(c) >= 0 && s[i+1] === VIRAMA && CONS.test(s[i+2] || '')){
-        out.push('\u0902'); map.push(i); i++; continue;
+         cc === 0x093C || cc === 0x093D) continue;                       // zw, accents, nukta, avagraha
+      if(cc === 0x0903){                                                 // visarga
+        if(wordEndsAt(s, i)){ out.push('ः'); map.push(i); inWord = 0; }
+        continue;                                                        // दुःख = दुख
       }
-      if(DROP.test(c)) continue;
-      out.push(c.toLowerCase()); map.push(i);
+      if(SIBIL.indexOf(c) >= 0 && s[i+1] === VIRAMA && wordEndsAt(s, i+1)){
+        out.push('ः'); map.push(i+1); i++; inWord = 0; continue;         // रामस् रामर् = रामः
+      }
+      if(c === 'म' && s[i+1] === VIRAMA && wordEndsAt(s, i+1)){
+        out.push('\u0902'); map.push(i+1); i++; inWord = 0; continue;    // रामम् = रामं
+      }
+      if(c === 'ो' && inWord >= 2 && wordEndsAt(s, i)){
+        out.push('ः'); map.push(i); inWord = 0; continue;                // रामो = रामः
+      }
+      if(NASAL.indexOf(c) >= 0 && s[i+1] === VIRAMA && CONS.test(s[i+2] || '')){
+        out.push('\u0902'); map.push(i); i++; inWord++; continue;        // ञ्च = ंच
+      }
+      if(DROP.test(c)){ inWord = 0; continue; }
+      out.push(c.toLowerCase()); map.push(i); inWord++;
     }
     return { n: out.join(''), map };
   }
@@ -161,6 +186,15 @@
     ['ृ', 'ि', 'ृ ↔ ि'],
     ['ॄ', 'ी', 'ॄ ↔ ी'],
     ['द्ध', 'ध्द', 'द्ध ↔ ध्द'],
+    ['ी', 'ौ', 'ी ↔ ौ'],
+    ['ी', 'ो', 'ी ↔ ो'],
+    ['ो', 'ौ', 'ो ↔ ौ'],
+    ['ि', 'ो', 'ि ↔ ो'],
+    ['ि', 'ौ', 'ि ↔ ौ'],
+    ['ु', 'ृ', 'ु ↔ ृ'],
+    ['ृ', 'ॄ', 'ृ ↔ ॄ'],
+    ['ु', 'ॄ', 'ु ↔ ॄ'],
+    ['्', 'ू', '् ↔ ू'],
     ['त्त', 'त', 'त्त ↔ त']
   ];
   function swapAll(s, a, b){
@@ -183,6 +217,29 @@
     return out;
   }
 
+  /* ---------- sandhi variants (ayadi / yan) ----------
+     ए→अय्, ऐ→आय्, ओ→अव्, औ→आव् before a vowel, and इ→य्, उ→व्, ऋ→र्.
+     Word boundaries blur here, so these stay suggestions, never main hits. */
+  const SANDHI = [
+    ['े', 'य', 'ए ↔ अय्'],
+    ['ै', 'ाय', 'ऐ ↔ आय्'],
+    ['ो', 'व', 'ओ ↔ अव्'],
+    ['ौ', 'ाव', 'औ ↔ आव्'],
+    ['ि', '्य', 'इ ↔ य् (यण्)'],
+    ['ी', '्य', 'ई ↔ य् (यण्)'],
+    ['ु', '्व', 'उ ↔ व् (यण्)'],
+    ['ू', '्व', 'ऊ ↔ व् (यण्)'],
+    ['ृ', '्र', 'ऋ ↔ र् (यण्)']
+  ];
+  function sandhiVariants(query){
+    const out = [], seen = { [norm(query)]: 1 };
+    SANDHI.forEach(([a, b, label]) => {
+      const v = swapAll(query, a, b);
+      if(v && !seen[norm(v)]){ seen[norm(v)] = 1; out.push({ q: v, label }); }
+    });
+    return out;
+  }
+
   /* ---------- vibhakti (case) forms ---------- */
   const PRONOUNS = [
     ['तद् (पुं.)', ['सः','तौ','ते','तम्','तान्','तेन','ताभ्याम्','तैः','तस्मै','तेभ्यः','तस्मात्','तस्य','तेषाम्','तस्मिन्','तेषु']],
@@ -196,11 +253,17 @@
     ['युष्मद्', ['त्वम्','युवाम्','यूयम्','त्वाम्','युष्मान्','त्वया','युष्माभिः','तुभ्यम्','युष्मभ्यम्','त्वत्','युष्मत्','तव','युष्माकम्','त्वयि','युष्मासु']]
   ];
   // endings stripped to find a stem, longest first
-  const ENDINGS = ['ेभ्यः','ाभ्याम्','ानाम्','ीनाम्','ूनाम्','ाभिः','ाभ्यः','ासु','ेषु','ाणाम्','ैः','ान्','ाः','ाम्','ाय','ात्','स्य','ेन','े','ौ','ः','म्','ा','ि','ी','ु','ू'];
-  const A_STEM = ['ः','ौ','ाः','म्','ान्','ेन','ाभ्याम्','ैः','ाय','ेभ्यः','ात्','स्य','ानाम्','े','ेषु'];
-  const AA_STEM = ['ा','े','ाः','ाम्','या','ाभ्याम्','ाभिः','ायै','ाभ्यः','ायाः','ानाम्','ायाम्','ासु'];
+  const ENDINGS = ['ेभ्यः','ाभ्याम्','ुभ्याम्','िभ्याम्','ानाम्','ीनाम्','ूनाम्','ाभिः','िभिः','ुभिः','ाभ्यः','िभ्यः','ुभ्यः','ासु','िषु','ुषु','ेषु','ाणाम्','ैः','ान्','ून्','ाः','ीः','ाम्','ाय','ात्','स्य','ेन','ना','या','वः','यः','ौ','ः','म्','े','ा','ि','ी','ु','ू'];
+  const SETS = {
+    a:  ['ः','ौ','ाः','म्','ान्','ेन','ाभ्याम्','ैः','ाय','ेभ्यः','ात्','स्य','ानाम्','े','ेषु'],
+    aa: ['ा','े','ाः','ाम्','या','ाभ्याम्','ाभिः','ायै','ाभ्यः','ायाः','ानाम्','ायाम्','ासु'],
+    i:  ['िः','ी','यः','िम्','ीः','्या','िभ्याम्','िभिः','्यै','ये','िभ्यः','ेः','्याः','ीनाम्','ौ','्याम्','िषु'],
+    u:  ['ुः','ू','वः','ुम्','ून्','ुना','ुभ्याम्','ुभिः','वे','ुभ्यः','ोः','ूनाम्','ौ','ुषु']
+  };
+  const CLASS_OF = st => /[ाआ]$/.test(st) ? 'aa' : (/[िी]$/.test(st) ? 'i' : (/[ुू]$/.test(st) ? 'u' : 'a'));
+  function stemBase(st, cls){ return (cls === 'a') ? st : st.replace(/[ाआिीुू]$/, ''); }
   function vibhaktiForms(query){
-    const w = query.trim().split(/\s+/)[0] || '';
+    const w = (query || '').trim().split(/\s+/)[0] || '';
     if(!w) return null;
     const nw = norm(w);
     for(const [name, forms] of PRONOUNS){
@@ -208,20 +271,38 @@
         return { kind: name, forms: forms.filter(f => norm(f) !== nw) };
     }
     if(nw.length < 3) return null;
-    let stem = w.normalize('NFC');
-    for(const e of ENDINGS){ if(stem.length - e.length >= 2 && stem.endsWith(e)){ stem = stem.slice(0, -e.length); break; } }
-    if(stem.length < 2) return null;
-    const set = /[ाीे]$/.test(stem) ? AA_STEM : A_STEM;
-    const base = /[ाीे]$/.test(stem) ? stem.slice(0, -1) : stem;
-    const forms = set.map(e => base + e).filter(f => norm(f) !== nw);
-    return { kind: stem + ' के रूप', forms: forms };
+    // candidate stems: the word, the word minus each known ending, and that
+    // stem re-ended as an i- or u- or aa-stem (मतौ is both मत dual and मति loc.)
+    const w0 = w.replace(/[\u0903\u0902\u0901]$/, '');     // drop a final visarga/anusvara from the stem guess
+    const bare = [w0];
+    for(const e of ENDINGS) if(w0.length - e.length >= 2 && w0.endsWith(e)) bare.push(w0.slice(0, -e.length));
+    const cands = [];
+    bare.forEach(st => {
+      if(st.length < 2) return;
+      cands.push(st);
+      if(!/[ाआिीुू]$/.test(st)){ cands.push(st + 'ि'); cands.push(st + 'ु'); cands.push(st + 'ा'); }
+    });
+    const LABEL = { a: 'अकारान्त', aa: 'आकारान्त', i: 'इकारान्त', u: 'उकारान्त' };
+    const good = [], seen = {};
+    let fallback = null;
+    cands.forEach(st => {
+      const cls = CLASS_OF(st), base = stemBase(st, cls);
+      const forms = SETS[cls].map(e => base + e);
+      if(!fallback) fallback = { base, cls, forms };
+      if(forms.some(f => norm(f) === nw) && !seen[base + cls]){ seen[base + cls] = 1; good.push({ base, cls, forms }); }
+    });
+    const use = good.length ? good : [fallback];
+    const out = [], done = { [nw]: 1 };
+    use.forEach(u => u.forms.forEach(f => { if(!done[norm(f)]){ done[norm(f)] = 1; out.push(f); } }));
+    const kinds = [...new Set(use.map(u => u.base + '् (' + LABEL[u.cls] + ')'))];
+    return { kind: kinds.slice(0, 3).join(', ') + ' के रूप', forms: out };
   }
 
   /* ---------- the whole search ---------- */
   function run(query, opts){
     opts = opts || {};
     const main = phrase(query, opts);
-    const res = { main, partial: false, spelling: [], vibhakti: [], stem: '' };
+    const res = { main, partial: false, spelling: [], sandhi: [], vibhakti: [], stem: '' };
     if(!main.length){
       const w = byWords(query, opts);
       if(w.length){ res.main = w; res.partial = true; }
@@ -232,6 +313,11 @@
       if(res.spelling.length >= 6) return;
       const hits = phrase(v.q, sOpts);
       if(hits.length) res.spelling.push({ q: v.q, label: v.label, hits });
+    });
+    sandhiVariants(query).forEach(v => {
+      if(res.sandhi.length >= 5) return;
+      const hits = phrase(v.q, sOpts);
+      if(hits.length) res.sandhi.push({ q: v.q, label: v.label, hits });
     });
     const vf = vibhaktiForms(query);
     if(vf){

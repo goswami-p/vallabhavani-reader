@@ -756,6 +756,7 @@ function renderSearch(app, query){
     box.innerHTML =
       `<div class="usearch-section"><div class="us-head">मुख्य परिणाम</div>${head}${r.main.map(hitHtml).join('')}</div>` +
       suggestBlock('सम्भावित वर्तनी / OCR भेद', 'स्कैन में अक्सर एक अक्षर दूसरा पढ़ा जाता है — ये उसी आधार पर मिले:', r.spelling) +
+      suggestBlock('सन्धि-भेद', 'अयादि/यण् सन्धि से बने रूप:', r.sandhi) +
       suggestBlock('विभक्ति-रूप', (r.stem ? escapeHtml(r.stem) + ' — ' : '') + 'इसी शब्द के अन्य रूप जो ग्रन्थों में मिले:', r.vibhakti) +
       '';
   }, 30);
