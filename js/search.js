@@ -30,7 +30,7 @@
       const c = s[i], cc = s.charCodeAt(i);
       if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) ||
          cc === 0x093C) continue;                                        // zw, accents, nukta
-      if(cc === 0x093D){ out.push('अ'); map.push(i); inWord = 0; continue; } // ऽ = the elided अ
+      if(cc === 0x093D){ inWord = 0; continue; }   // ऽ: boundary only; the elided अ is a query variant
       if(cc === 0x0903){                                                 // visarga
         if(wordEndsAt(s, i)){ out.push('ः'); map.push(i); inWord = 0; }
         continue;                                                        // दुःख = दुख
@@ -317,10 +317,43 @@
     return { kind: kinds.slice(0, 3).join(', ') + ' के रूप', forms: out };
   }
 
+  /* ---------- the elided अ (avagraha) ----------
+     A text writes ते अपि, तेऽपि or (when the scan loses the mark) तेपि. The
+     index drops the avagraha, so these query forms cover all three. */
+  function avagrahaForms(query){
+    const q = (query || '').trim(), out = [], seen = { [q]: 1 };
+    const add = v => { if(v && v !== q && !seen[v]){ seen[v] = 1; out.push(v); } };
+    add(q.replace(/\u093D/g, 'अ'));                                  // तेऽपि -> तेअपि
+    add(q.replace(/\u093D/g, ''));                                   // तेऽपि -> तेपि (scan lost the mark)
+    add(q.replace(/([\u0947\u094B])\u093D?\s*अ/g, '$1'));           // ते अपि -> तेपि
+    add(q.replace(/([\u0947\u094B])([\u0915-\u0939])/g, '$1अ$2'));  // तेपि  -> तेअपि
+    add(q.replace(/\u094B\u093D/g, 'ः अ'));                         // सोऽपि -> सः अपि
+    add(q.replace(/\u094B([\u0915-\u0939])/g, 'ः अ$1'));            // सोपि  -> सः अपि
+    add(q.replace(/\u0903\s*अ/g, 'ः'));                             // सः अपि -> सःपि
+    // एतत्तदोः सुलोपोऽकोरनञ्समासे हलि (अष्टा. ६।१।१३२): सः and एषः drop the
+    // स् before a consonant, so स, सः and सो are one pada, likewise एष.
+    const PADA_EQ = [['सः', 'स', 'सो'], ['एषः', 'एष', 'एषो']];
+    PADA_EQ.forEach(set => set.forEach(from => {
+      if(!new RegExp('(^|\\s)' + from + '(\\s|$)').test(q)) return;
+      set.forEach(to => {
+        if(to !== from) add(q.replace(new RegExp('(^|\\s)' + from + '(\\s|$)', 'g'), '$1' + to + '$2'));
+      });
+    }));
+    return out;
+  }
+
   /* ---------- the whole search ---------- */
   function run(query, opts){
     opts = opts || {};
     const main = phrase(query, opts);
+    const seenHit = {};
+    main.forEach(h => { seenHit[h.e.href + '#' + h.e.field + '@' + h.at] = 1; });
+    avagrahaForms(query).forEach(q => {
+      phrase(q, opts).forEach(h => {
+        const k = h.e.href + '#' + h.e.field + '@' + h.at;
+        if(!seenHit[k]){ seenHit[k] = 1; main.push(h); }
+      });
+    });
     const res = { main, partial: false, spelling: [], sandhi: [], vibhakti: [], stem: '' };
     if(!main.length){
       let w = byWords(query, opts);
