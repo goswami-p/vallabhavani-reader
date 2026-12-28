@@ -411,6 +411,24 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+/* The back arrow walks the book's own hierarchy, never the browser history:
+   अध्याय -> स्कन्धसूची -> ग्रन्थसूची -> मुख्य पृष्ठ. Where the reader came from
+   (a search hit, another book, the continue-reading list) does not change it. */
+function parentHref(hash){
+  const h = (hash || location.hash || '#/').replace(/^#\/?/, '');
+  const p = h.split('/').filter(Boolean);
+  if(p[0] !== 'book') return '#/';                       // search, reformat, anything else
+  const bookId = p[1];
+  if(!bookId) return '#/';
+  if(p[2] === 'skandh'){
+    if(p[4]) return `#/book/${bookId}/skandh/${p[3]}`;   // अध्याय या read -> स्कन्ध
+    return `#/book/${bookId}`;                           // स्कन्ध -> ग्रन्थ
+  }
+  if(p[2]) return `#/book/${bookId}`;                    // अध्याय/read (स्कन्ध-रहित) -> ग्रन्थ
+  return '#/';                                           // ग्रन्थ -> मुख्य पृष्ठ
+}
+window.parentHref = parentHref;
+
 function route(){
   const h = location.hash.replace(/^#\/?/, '');
   const parts = h.split('/').filter(Boolean);
@@ -836,7 +854,7 @@ function renderSkandhView(app, book, skandhNum){
 
 function wireTopbar(app){
   const back = app.querySelector('#btn-back');
-  if(back) back.onclick = () => history.length > 1 ? history.back() : navigate('#/');
+  if(back) back.onclick = () => navigate(parentHref());
   const set = app.querySelector('#btn-settings');
   if(set) set.onclick = () => openSettingsSheet();
 }

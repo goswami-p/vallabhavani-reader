@@ -397,7 +397,7 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   // NOT push a fresh forward entry — pushing here while the grid view's own
   // back button pops meant the two ping-ponged forever instead of ever
   // reaching the page before the grid (see CLAUDE.md-adjacent lessons doc).
-  app.querySelector('#btn-back').onclick = () => history.length > 1 ? history.back() : navigate(backHref);
+  app.querySelector('#btn-back').onclick = () => navigate(backHref);
   app.querySelector('#btn-search').onclick = () => openFindInPage(app, book, chapters, (chKey, vnum) => {
     const ch = chapters.find(c => c.key === chKey);
     const idx = ch ? ch.data.verses.findIndex(v => v.num === vnum) : -1;
