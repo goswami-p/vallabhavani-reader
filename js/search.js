@@ -161,14 +161,24 @@
     for(let i = 0; i < entries.length; i++){
       const e = entries[i];
       if(!passes(e, opts.filter)) continue;
-      let count = 0, best = -1, bestLen = 0;
+      let count = 0, best = -1, bestLen = 0, bestRank = 0;
       for(const w of words){
-        const at = e.n.indexOf(w);
-        if(at >= 0){ count++; if(best < 0 || w.length > bestLen){ best = at; bestLen = w.length; } }
+        let at = e.n.indexOf(w), r = 0, pick = -1;
+        while(at >= 0){                       // prefer an occurrence that is a whole word
+          const rk = rank(e, at, w.length);
+          if(rk > r){ r = rk; pick = at; }
+          if(r >= 3) break;
+          at = e.n.indexOf(w, at + 1);
+        }
+        if(pick < 0) continue;
+        count++;
+        if(best < 0 || r > bestRank || (r === bestRank && w.length > bestLen)){
+          best = pick; bestLen = w.length; bestRank = r;
+        }
       }
-      if(count) found.push({ e, at: best, len: bestLen, score: count });
+      if(count && bestRank > 0) found.push({ e, at: best, len: bestLen, score: count, rank: bestRank });
     }
-    found.sort((a, b) => b.score - a.score || b.len - a.len);
+    found.sort((a, b) => b.score - a.score || b.rank - a.rank || b.len - a.len);
     return found.slice(0, opts.limit || 60);
   }
 
@@ -282,7 +292,7 @@
     if(nw.length < 3) return null;
     // candidate stems: the word, the word minus each known ending, and that
     // stem re-ended as an i- or u- or aa-stem (मतौ is both मत dual and मति loc.)
-    const w0 = w.replace(/[\u0903\u0902\u0901]$/, '');     // drop a final visarga/anusvara from the stem guess
+    const w0 = w.replace(/[\u0903\u0902\u0901\u094B]$/, '');     // drop a final visarga/anusvara from the stem guess
     const bare = [w0];
     for(const e of ENDINGS) if(w0.length - e.length >= 2 && w0.endsWith(e)) bare.push(w0.slice(0, -e.length));
     const cands = [];
@@ -303,7 +313,7 @@
     const use = good.length ? good : [fallback];
     const out = [], done = { [nw]: 1 };
     use.forEach(u => u.forms.forEach(f => { if(!done[norm(f)]){ done[norm(f)] = 1; out.push(f); } }));
-    const kinds = [...new Set(use.map(u => u.base + '् (' + LABEL[u.cls] + ')'))];
+    const kinds = [...new Set(use.map(u => u.base + ' (' + LABEL[u.cls] + ')'))];
     return { kind: kinds.slice(0, 3).join(', ') + ' के रूप', forms: out };
   }
 
