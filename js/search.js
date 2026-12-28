@@ -7,13 +7,17 @@
   const NASAL = 'ङञणनम';
   const VIRAMA = '\u094D';
 
-  const SIBIL = 'सरष';                       // word-final स् र् ष् = visarga = ो (visarga sandhi)
+  const SIBIL = 'सरषश';                      // word-final स् र् ष् श् = visarga = ो (visarga sandhi)
+  // jashtva: a pada cannot end in a voiced or aspirate stop, so वाग् = वाक्, तद् = तत्
+  const JASH = { 'ग': 'क', 'घ': 'क', 'ज': 'च', 'झ': 'च', 'ड': 'ट', 'ढ': 'ट',
+                 'द': 'त', 'ध': 'त', 'ब': 'प', 'भ': 'प' };
   const MARKS = /[\u093E-\u094C\u094E\u094F\u0955-\u0957\u0962\u0963\u0902\u0903\u0901\u094D]/;
   function wordEndsAt(s, i){                 // is the akshara ending at i the end of a pada?
     for(let j = i + 1; j < s.length; j++){
       const c = s[j], cc = s.charCodeAt(j);
       if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) || cc === 0x093C) continue;
       if(MARKS.test(c)) return false;
+      if(cc === 0x093D) return 'av';          // सोऽपि: the avagraha closes the pada
       return DROP.test(c);
     }
     return true;
@@ -25,7 +29,8 @@
     for(let i = 0; i < s.length; i++){
       const c = s[i], cc = s.charCodeAt(i);
       if(cc === 0x200C || cc === 0x200D || (cc >= 0x0951 && cc <= 0x0954) ||
-         cc === 0x093C || cc === 0x093D) continue;                       // zw, accents, nukta, avagraha
+         cc === 0x093C) continue;                                        // zw, accents, nukta
+      if(cc === 0x093D){ out.push('अ'); map.push(i); inWord = 0; continue; } // ऽ = the elided अ
       if(cc === 0x0903){                                                 // visarga
         if(wordEndsAt(s, i)){ out.push('ः'); map.push(i); inWord = 0; }
         continue;                                                        // दुःख = दुख
@@ -36,7 +41,11 @@
       if(c === 'म' && s[i+1] === VIRAMA && wordEndsAt(s, i+1)){
         out.push('\u0902'); map.push(i+1); i++; inWord = 0; continue;    // रामम् = रामं
       }
-      if(c === 'ो' && inWord >= 2 && wordEndsAt(s, i)){
+      if(JASH[c] && s[i+1] === VIRAMA && wordEndsAt(s, i+1)){
+        out.push(JASH[c]); map.push(i); out.push(VIRAMA); map.push(i+1); i++; inWord = 0; continue;
+      }
+      const we = (c === 'ो') ? wordEndsAt(s, i) : false;
+      if(we && (inWord >= 2 || we === 'av')){
         out.push('ः'); map.push(i); inWord = 0; continue;                // रामो = रामः
       }
       if(NASAL.indexOf(c) >= 0 && s[i+1] === VIRAMA && CONS.test(s[i+2] || '')){
