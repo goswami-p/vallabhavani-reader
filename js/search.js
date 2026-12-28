@@ -313,7 +313,14 @@
     const main = phrase(query, opts);
     const res = { main, partial: false, spelling: [], sandhi: [], vibhakti: [], stem: '' };
     if(!main.length){
-      const w = byWords(query, opts);
+      let w = byWords(query, opts);
+      if(!w.length){                             // one long word: try its longer pieces
+        const q = (query || '').trim();
+        for(let cut = q.length - 1; cut >= Math.max(4, Math.ceil(q.length * 0.4)); cut--){
+          w = phrase(q.slice(0, cut), opts);
+          if(w.length) break;
+        }
+      }
       if(w.length){ res.main = w; res.partial = true; }
     }
     if(opts.suggest === false) return res;
