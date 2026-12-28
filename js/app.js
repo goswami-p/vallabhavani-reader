@@ -498,12 +498,15 @@ function renderHome(app){
       <button class="icon-btn" id="btn-settings" title="Settings">${ICON_SETTINGS}</button>
     </div>
     <div class="home-content">
+    <div class="mangal">
+      <p>॥ विजयते श्रीबालकृष्णः प्रभुः ॥</p>
+      <p>॥ श्रीवल्लभविट्ठलेशौ विजयेते ॥</p>
+    </div>
     <div class="hero">
       <div class="hero-glow" aria-hidden="true"></div>
       <img class="hero-mark" src="icons/logo.svg" alt="" width="92" height="92">
       <h1 class="hero-title-sa">वल्लभवाणी</h1>
       <p class="hero-title-en">VallabhaVani</p>
-      <p class="hero-tagline">शान्ति से, अपनी गति से पढ़िए</p>
     </div>
     ${bookmarks.length ? `
       <div class="section-title">पढ़ना जारी रखें</div>
