@@ -493,14 +493,14 @@ function render(){
 function renderHome(app){
   const bookmarks = getBookmarks();
   app.innerHTML = `
-    <div class="topbar"><h1>वल्लभवाणी</h1>
+    <div class="topbar"><img class="bar-mark" src="icons/logo.svg" alt="" width="24" height="24"><h1>वल्लभवाणी</h1>
       <button class="icon-btn" id="btn-reformat" title="Reformat text">${ICON_WAND}</button>
       <button class="icon-btn" id="btn-settings" title="Settings">${ICON_SETTINGS}</button>
     </div>
     <div class="home-content">
     <div class="hero">
       <div class="hero-glow" aria-hidden="true"></div>
-      <div class="om">ॐ</div>
+      <img class="hero-mark" src="icons/logo.svg" alt="" width="92" height="92">
       <h1 class="hero-title-sa">वल्लभवाणी</h1>
       <p class="hero-title-en">VallabhaVani</p>
       <p class="hero-tagline">शान्ति से, अपनी गति से पढ़िए</p>

@@ -1,0 +1,14 @@
+{
+  "name": "वल्लभवाणी",
+  "short_name": "वल्लभवाणी",
+  "description": "श्रीमद्भागवत, सुबोधिनी और भगवद्गीता, शान्ति से पढ़ने के लिए",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fdf6ea",
+  "theme_color": "#e8873a",
+  "icons": [
+    { "src": "icons/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/logo-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/logo-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
