@@ -531,7 +531,6 @@ function renderHome(app){
         </a>`).join('')}
     </div>
     <div class="foot-links">
-      <p class="foot-blessing">ॐ शान्तिः शान्तिः शान्तिः</p>
       <a href="#/reformat">${ICON_WAND} लेख पठन</a>
     </div>
     </div>
