@@ -385,7 +385,7 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
       <h1 id="reader-title">${scopeLabel}</h1>
       <button class="icon-btn" id="btn-copy-all" title="Copy chapter">${ICON_COPY}</button>
       <button class="icon-btn" id="btn-share-all" title="Share chapter">${ICON_SHARE}</button>
-      <button class="icon-btn" id="btn-listen" title="सुनें / Listen">${ICON_HEADPHONES}</button>
+      <button class="icon-btn" id="btn-listen" title="सुनें">${ICON_HEADPHONES}</button>
       <button class="icon-btn" id="btn-bookmark" title="Bookmark">${ICON_BOOKMARK}</button>
       <button class="icon-btn" id="btn-search" title="Find in page">${ICON_SEARCH}</button>
     </div>
@@ -965,7 +965,7 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
   function viewPanelHtml(){
     return `
       <div class="setting-row">
-        <label>पढ़ने का ढंग / Reading mode</label>
+        <label>पढ़ने का ढंग</label>
         <div class="mode-toggle" id="mode-toggle">
           <button data-mode="scroll" class="${settings.readingMode==='scroll'?'active':''}">${ICON_SCROLL} स्क्रॉल</button>
           <button data-mode="paginated" class="${settings.readingMode==='paginated'?'active':''}">${ICON_PAGES} पेज</button>
@@ -985,14 +985,14 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
         </label>
       </div>
       <div class="setting-row">
-        <label>कंटेंट मोड / Content mode</label>
+        <label>पाठ का रूप</label>
         <div class="mode-tabs">
           ${CONTENT_MODES.filter(m => !isReformat || m.key !== 'tika').map(m => `<button class="mode-tab ${settings.contentMode===m.key?'active':''}" data-m="${m.key}">${CONTENT_MODE_ICONS[m.key]} ${m.label}<span class="m-sub">${m.sub}</span></button>`).join('')}
         </div>
       </div>
       ${isReformat ? '' : `
       <div class="setting-row">
-        <label>टीकाएँ / Commentaries — टिक करते ही टीका मोड चालू हो जाएगा</label>
+        <label>टीकाएँ — टिक करते ही टीका मोड चालू हो जाएगा</label>
         <div class="tika-list">
           ${tikaDefs().map(t => `
             <label class="tika-row ${t.available?'':'disabled'}">
@@ -1003,7 +1003,7 @@ function openReaderMenuSheet(app, book, skandhNum, chapters, currentKey, onPick,
         </div>
       </div>`}
       <div class="setting-row">
-        <label>भाषाएँ / Languages</label>
+        <label>भाषाएँ</label>
         <div class="opt-row">
           ${['sa','hi','en'].map(l => `<button class="chip ${settings.langs[l]?'active':''}" data-lang="${l}">${({sa:'संस्कृत',hi:'हिन्दी',en:'English'})[l]}</button>`).join('')}
         </div>
@@ -1153,7 +1153,7 @@ function openFindInPage(app, book, chapters, onJump, currentKeyFn){
       let hits = [];
       try { hits = VVSearch.phrase(q, { withTikas: tikaBox.checked, filter: filterFor(), limit: 50 }); }
       catch(e){ results.innerHTML = `<div class="find-empty">त्रुटि</div>`; return; }
-      if(!hits.length){ results.innerHTML = `<div class="find-empty">कोई परिणाम नहीं मिला / No matches</div>`; return; }
+      if(!hits.length){ results.innerHTML = `<div class="find-empty">कोई परिणाम नहीं मिला</div>`; return; }
       results.innerHTML = hits.map((h, i) => `
         <button class="find-result" data-i="${i}">
           <div class="find-result-ref">${h.e.label}${h.e.num ? ' · श्लोक ' + h.e.num : ''}</div>

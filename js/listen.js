@@ -1235,21 +1235,21 @@ const VVListen = (() => {
     panel.className = 'listen-panel';
     panel.innerHTML = `
       <div class="lp-row">
-        <button class="lp-btn lp-play" id="lp-play" title="चलाएँ / Pause (Space)">${ICON_PLAY}</button>
-        <button class="lp-btn" id="lp-stop" title="रोकें / Stop (Esc)">${ICON_STOP_SQ}</button>
-        <button class="lp-btn lp-dl" id="lp-dl" title="MP3 में डाउनलोड करें (कोई शेयर-स्क्रीन नहीं) / Download as MP3">${ICON_DOWNLOAD}</button>
-        <select id="lp-voice" title="आवाज़ / Voice">${voiceOptionsHtml()}</select>
-        <select id="lp-rate" title="गति / Speed">
+        <button class="lp-btn lp-play" id="lp-play" title="चलाएँ (Space)">${ICON_PLAY}</button>
+        <button class="lp-btn" id="lp-stop" title="रोकें (Esc)">${ICON_STOP_SQ}</button>
+        <button class="lp-btn lp-dl" id="lp-dl" title="MP3 में डाउनलोड करें">${ICON_DOWNLOAD}</button>
+        <select id="lp-voice" title="आवाज़">${voiceOptionsHtml()}</select>
+        <select id="lp-rate" title="गति">
           ${[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => `<option value="${r}" ${r === state.rate ? 'selected' : ''}>${r}×</option>`).join('')}
         </select>
-        <button class="lp-btn lp-close" id="lp-close" title="बंद करें / Close">${ICON_CLOSE}</button>
+        <button class="lp-btn lp-close" id="lp-close" title="बंद करें">${ICON_CLOSE}</button>
       </div>
       <div class="lp-row lp-sub">
-        <button class="lp-btn" id="lp-prev-sent" title="पिछला वाक्य / Previous sentence (B)">${ICON_PREV}</button>
-        <button class="lp-btn" id="lp-next-sent" title="अगला वाक्य / Next sentence (N)">${ICON_NEXT}</button>
+        <button class="lp-btn" id="lp-prev-sent" title="पिछला वाक्य (B)">${ICON_PREV}</button>
+        <button class="lp-btn" id="lp-next-sent" title="अगला वाक्य (N)">${ICON_NEXT}</button>
         <span class="lp-ref" id="lp-ref">—</span>
         <button class="lp-continue" id="lp-continue" hidden></button>
-        <label class="lp-sync" title="हाइलाइट सिंक / Highlight sync">
+        <label class="lp-sync" title="हाइलाइट सिंक">
           <span>सिंक</span>
           <input type="range" id="lp-sync-range" min="0" max="100" step="1" value="50">
         </label>

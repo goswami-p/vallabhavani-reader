@@ -301,9 +301,11 @@ img{ max-width:100%; }
 .card-actions button:active{ color: var(--orange); }
 
 /* Tika cards — distinct teal/ocean-blue, shown below the main mula+anuvad card */
-:root{ --teal: #0e7c8a; --teal-bg: #e6f4f6; --teal-border: #bfe3e8; }
-[data-theme="dark"]{ --teal: #4fc3d1; --teal-bg: #12292d; --teal-border: #1d3d42; }
-[data-theme="sepia"]{ --teal-bg: #e3eeea; --teal-border: #c3d9d3; }
+/* The accent used by search, filters and chips. Kept under the old --teal
+   names so every rule that already uses them follows the warm palette. */
+:root{ --teal: #c4661f; --teal-bg: #fdf2e6; --teal-border: #efd9bd; }
+[data-theme="dark"]{ --teal: #f0a15c; --teal-bg: #2a1f16; --teal-border: #3f2e1f; }
+[data-theme="sepia"]{ --teal-bg: #f3e8d2; --teal-border: #ddc9a6; }
 .tika-card{
   background: var(--teal-bg); border: 1px solid var(--teal-border);
   border-radius: var(--radius); box-shadow: var(--shadow);
@@ -816,3 +818,94 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
   border-radius:10px; border:1px solid var(--teal-border); border-bottom:3px solid var(--teal-border); background:#fff; color:var(--ink); }
 .find-scope label{ font-size:.82rem; color:var(--ink-soft); display:flex; align-items:center; gap:.35rem; }
 .find-scope input{ accent-color:var(--teal); }
+
+
+/* ========================================================
+   Frontend pass, 2026-12-29 — Adharekha everywhere, warm palette,
+   chapter grids that actually read as a list of chapters.
+   ======================================================== */
+
+/* ---- chapter / skandh grid ---- */
+.grid-view{ padding: .9rem 1rem 2.2rem; }
+.grid-head{
+  display:flex; align-items:baseline; gap:.5rem; flex-wrap:wrap;
+  margin:.1rem .1rem .9rem; font-family:var(--font-deva);
+}
+.grid-head .gh-title{ font-size:1.12rem; font-weight:700; color:var(--ink); }
+.grid-head .gh-count{ font-size:.82rem; color:var(--ink-soft); }
+.tile-grid{
+  display:grid; grid-template-columns: repeat(auto-fill, minmax(76px,1fr));
+  gap: .6rem;
+}
+.tile{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:68px; padding:.5rem .3rem; text-decoration:none;
+  background:#fff; border:1px solid var(--card-border);
+  border-bottom:3px solid var(--orange);
+  border-radius:12px; transition: transform .12s ease;
+}
+[data-theme="dark"] .tile, [data-theme="sepia"] .tile{ background: var(--card-bg); }
+.tile:active{ transform: translateY(1px); border-bottom-width:2px; }
+.tile .n{ font-family:var(--font-deva); font-size:1.3rem; font-weight:700; color:var(--ink); line-height:1.1; }
+.tile .t{ font-size:.66rem; color:var(--ink-soft); margin-top:.18rem; }
+.tile.locked{ opacity:.45; border-bottom-color: var(--card-border); }
+.tile.tile-on{ background: var(--orange); border-color: var(--orange); border-bottom-color:#c4661f; }
+.tile.tile-on .n, .tile.tile-on .t{ color:#fff; }
+/* the skandh list carries a name as well as a number, so it gets wider cells */
+.tile-grid.named{ grid-template-columns: repeat(auto-fill, minmax(144px,1fr)); }
+.tile-grid.named .tile{ align-items:flex-start; justify-content:center; padding:.7rem .8rem; min-height:76px; }
+.tile-grid.named .n{ font-size:1.02rem; }
+.tile-grid.named .t{ margin-top:.25rem; }
+
+.read-all-btn{
+  display:flex; align-items:center; justify-content:center; gap:.45rem;
+  width:100%; margin-top:1.1rem; padding:.8rem;
+  background: var(--orange); color:#fff; border:none; border-radius:14px;
+  border-bottom:3px solid #b9611e; box-shadow:none;
+  font-family:var(--font-deva); font-size:1rem; font-weight:600;
+}
+.read-all-btn:active{ transform: translateY(1px); border-bottom-width:2px; }
+
+/* ---- article reader ---- */
+.reformat-wrap{ padding: 1rem 1.1rem 2.4rem; }
+.rf-intro{ font-size:.88rem; color:var(--ink-soft); line-height:1.75; margin:0 0 1rem; }
+.rf-field{ margin-bottom:.9rem; }
+.rf-field > label{
+  display:block; font-family:var(--font-deva); font-size:.84rem;
+  color:var(--ink); margin-bottom:.35rem; font-weight:600;
+}
+.reformat-wrap input[type=text], .reformat-wrap textarea{
+  width:100%; background:#fff; color:var(--ink);
+  border:1px solid var(--card-border); border-bottom:3px solid var(--card-border);
+  border-radius:12px; padding:.72rem .85rem; font-size:.95rem;
+}
+[data-theme="dark"] .reformat-wrap input[type=text], [data-theme="dark"] .reformat-wrap textarea,
+[data-theme="sepia"] .reformat-wrap input[type=text], [data-theme="sepia"] .reformat-wrap textarea{ background: var(--card-bg); }
+.reformat-wrap input[type=text]:focus, .reformat-wrap textarea:focus{
+  outline:none; border-color: var(--orange); border-bottom-color: var(--orange);
+}
+.reformat-wrap textarea{ min-height:130px; resize:vertical; font-family:var(--font-latin); }
+.rf-or{ text-align:center; font-size:.78rem; color:var(--ink-soft); margin:.1rem 0 .9rem; }
+.rf-actions{ display:flex; gap:.6rem; align-items:center; }
+.primary-btn{
+  background: var(--orange); color:#fff; border:none; border-radius:12px;
+  border-bottom:3px solid #b9611e;
+  padding:.72rem 1.2rem; font-family:var(--font-deva); font-size:.95rem; font-weight:600;
+}
+.primary-btn:active{ transform: translateY(1px); border-bottom-width:2px; }
+.ghost-btn{
+  display:inline-flex; align-items:center; gap:.4rem;
+  background:#fff; color:var(--ink); border:1px solid var(--card-border);
+  border-bottom:3px solid var(--card-border); border-radius:12px;
+  padding:.68rem 1rem; font-family:var(--font-deva); font-size:.95rem; font-weight:600;
+}
+[data-theme="dark"] .ghost-btn, [data-theme="sepia"] .ghost-btn{ background: var(--card-bg); }
+.ghost-btn:active{ transform: translateY(1px); border-bottom-width:2px; }
+.ghost-btn[hidden]{ display:none; }
+.status-note{ font-size:.82rem; color: var(--ink-soft); margin-top:.7rem; line-height:1.7; }
+#rf-output{ margin-top:1.4rem; }
+#rf-output h2.rf-title{
+  font-family:var(--font-deva); font-size:1.25rem; line-height:1.5;
+  margin:0 0 .9rem; padding-bottom:.5rem; border-bottom:2px solid var(--teal-border);
+}
+#rf-output .flow-p{ margin:0 0 1rem; line-height:var(--line-height); }

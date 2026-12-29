@@ -39,12 +39,12 @@ function vvAdminReadyYet(){ return vvAdminReady; }
 
 function vvAdminLogin(username, password, cb){
   if((username || '').trim().toLowerCase() !== ADMIN_USERNAME){
-    cb('गलत यूज़रनेम या पासवर्ड / Wrong username or password');
+    cb('गलत यूज़रनेम या पासवर्ड');
     return;
   }
   vvAuth.signInWithEmailAndPassword(ADMIN_EMAIL, password)
     .then(() => cb(null))
-    .catch(() => cb('गलत यूज़रनेम या पासवर्ड / Wrong username or password'));
+    .catch(() => cb('गलत यूज़रनेम या पासवर्ड'));
 }
 function vvAdminLogout(){ vvAuth.signOut(); }
 
@@ -56,7 +56,7 @@ function vvOverrideDocId(bookId, chapterKey, verseNum){
 /* Save an edit. `fields` is a partial object, e.g. { hi: '...' } or
    { tikas: { atHindiVyakhya: '...' } } — merged into the existing doc. */
 function vvSaveVerseEdit(bookId, chapterKey, verseNum, fields, cb){
-  if(!vvIsAdmin()){ cb('आप लॉगिन नहीं हैं / Not logged in'); return; }
+  if(!vvIsAdmin()){ cb('आप लॉगिन नहीं हैं'); return; }
   const docId = vvOverrideDocId(bookId, chapterKey, verseNum);
   const payload = Object.assign({}, fields, {
     bookId, chapterKey, verseNum,

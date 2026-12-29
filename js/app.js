@@ -246,12 +246,12 @@ function toast(msg){
 async function copyText(text){
   try{
     await navigator.clipboard.writeText(text);
-    toast('कॉपी हो गया / Copied');
+    toast('कॉपी हो गया');
   }catch(e){
     const ta = document.createElement('textarea');
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); document.body.removeChild(ta);
-    toast('कॉपी हो गया / Copied');
+    toast('कॉपी हो गया');
   }
 }
 async function shareText(text, title){
@@ -298,7 +298,7 @@ function saveBookmark(bm){
   const list = getBookmarks().filter(b => b.key !== bm.key);
   list.unshift({ ...bm, ts: Date.now() });
   localStorage.setItem('vv_bookmarks', JSON.stringify(list.slice(0,30)));
-  toast('बुकमार्क सेव हुआ / Bookmarked');
+  toast('बुकमार्क सेव हुआ');
 }
 function removeBookmark(key){
   localStorage.setItem('vv_bookmarks', JSON.stringify(getBookmarks().filter(b=>b.key!==key)));
@@ -521,7 +521,7 @@ function renderHome(app){
       <input type="search" id="usearch-input" placeholder="श्लोक या शब्द खोजें…" aria-label="खोजें">
       <button type="submit" class="usearch-btn">${ICON_SEARCH} खोजें</button>
     </form>
-    <div class="section-title">पुस्तकें / Books</div>
+    <div class="section-title">पुस्तकें</div>
     <div class="book-grid">
       ${Object.values(BOOKS).filter(b => b.id !== 'reformat').map(b => `
         <a class="book-card" href="#/book/${b.id}">
@@ -532,7 +532,7 @@ function renderHome(app){
     </div>
     <div class="foot-links">
       <p class="foot-blessing">ॐ शान्तिः शान्तिः शान्तिः</p>
-      <a href="#/reformat">${ICON_WAND} रीड-मोड बदलें (Reformat)</a>
+      <a href="#/reformat">${ICON_WAND} लेख पठन</a>
     </div>
     </div>
     </div>
@@ -776,11 +776,19 @@ function renderSearch(app, query){
           : `<p class="usearch-note">${r.main.length} स्थान मिले${r.main.length >= 60 ? ' (पहले 60)' : ''}:</p>`);
     box.innerHTML =
       `<div class="usearch-section"><div class="us-head">मुख्य परिणाम</div>${head}${r.main.map(hitHtml).join('')}</div>` +
-      suggestBlock('सम्भावित वर्तनी / OCR भेद', 'स्कैन में अक्सर एक अक्षर दूसरा पढ़ा जाता है — ये उसी आधार पर मिले:', r.spelling) +
+      suggestBlock('सम्भावित वर्तनी तथा OCR भेद', 'स्कैन में अक्सर एक अक्षर दूसरा पढ़ा जाता है — ये उसी आधार पर मिले:', r.spelling) +
       suggestBlock('सन्धि-भेद', 'अयादि/यण् सन्धि से बने रूप:', r.sandhi) +
       suggestBlock('विभक्ति-रूप', (r.stem ? escapeHtml(r.stem) + ' — ' : '') + 'इसी शब्द के अन्य रूप जो ग्रन्थों में मिले:', r.vibhakti) +
       '';
   }, 30);
+}
+
+/* The chapter the reader left off in, so its tile can be marked in the grid. */
+function lastReadHref(){
+  try{
+    const b = getBookmarks();
+    return (b && b.length) ? b[0].href.replace(/\.\d+$/, '') : '';
+  }catch(e){ return ''; }
 }
 
 function renderBookView(app, book){
@@ -794,6 +802,7 @@ function renderBookView(app, book){
         return { n: i+1, label: `अ. ${i+1}`, sub: a ? '' : 'जल्द आ रहा है', href: `#/book/${book.id}/adhyay/${i+1}`, locked: !a };
       });
 
+  const lastRead = lastReadHref();
   app.innerHTML = `
     <div class="topbar">
       <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
@@ -801,14 +810,18 @@ function renderBookView(app, book){
       <button class="icon-btn" id="btn-settings">${ICON_SETTINGS}</button>
     </div>
     <div class="grid-view">
-      <div class="tile-grid">
+      <div class="grid-head">
+        <span class="gh-title">${book.hasSkandh ? 'स्कन्ध' : 'अध्याय'}</span>
+        <span class="gh-count">${items.length}</span>
+      </div>
+      <div class="tile-grid ${book.hasSkandh ? 'named' : ''}">
         ${items.map(it => `
-          <a class="tile ${it.locked?'locked':''}" href="${it.href}">
-            <span class="n">${it.n}</span>
-            <span class="t">${it.sub}</span>
+          <a class="tile ${it.locked?'locked':''} ${lastRead===it.href?'tile-on':''}" href="${it.href}">
+            <span class="n">${book.hasSkandh ? it.label : it.n}</span>
+            ${it.sub ? `<span class="t">${it.sub}</span>` : ''}
           </a>`).join('')}
       </div>
-      <button class="read-all-btn" id="btn-read-all">${ICON_BOOK_READ} पूरी पुस्तक पढ़ें / Read whole book</button>
+      <button class="read-all-btn" id="btn-read-all">${ICON_BOOK_READ} पूरी पुस्तक पढ़ें</button>
     </div>
   `;
   wireTopbar(app);
@@ -835,6 +848,7 @@ function renderSkandhView(app, book, skandhNum){
     const a = getAdhyay(book.id, skandhNum, i+1);
     return { n: i+1, sub: a ? '' : 'जल्द आ रहा है', href: `#/book/${book.id}/skandh/${skandhNum}/adhyay/${i+1}`, locked: !a };
   });
+  const lastRead = lastReadHref();
   app.innerHTML = `
     <div class="topbar">
       <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
@@ -842,13 +856,17 @@ function renderSkandhView(app, book, skandhNum){
       <button class="icon-btn" id="btn-settings">${ICON_SETTINGS}</button>
     </div>
     <div class="grid-view">
+      <div class="grid-head">
+        <span class="gh-title">अध्याय</span>
+        <span class="gh-count">${items.length}</span>
+      </div>
       <div class="tile-grid">
         ${items.map(it => `
-          <a class="tile ${it.locked?'locked':''}" href="${it.href}">
-            <span class="n">${it.n}</span><span class="t">${it.sub}</span>
+          <a class="tile ${it.locked?'locked':''} ${lastRead===it.href?'tile-on':''}" href="${it.href}">
+            <span class="n">${it.n}</span>${it.sub ? `<span class="t">${it.sub}</span>` : ''}
           </a>`).join('')}
       </div>
-      <button class="read-all-btn" id="btn-read-all">${ICON_BOOK_READ} पूरा स्कन्ध पढ़ें / Read whole skandh</button>
+      <button class="read-all-btn" id="btn-read-all">${ICON_BOOK_READ} पूरा स्कन्ध पढ़ें</button>
     </div>
   `;
   wireTopbar(app);
@@ -869,7 +887,7 @@ function wireTopbar(app){
 function appearanceControlsHtml(){
   return `
     <div class="setting-row">
-      <label>थीम / Theme</label>
+      <label>थीम</label>
       <div class="opt-row">
         ${['light','sepia','dark','custom'].map(t => `<button class="chip ${settings.theme===t?'active':''}" data-theme="${t}">${t}</button>`).join('')}
       </div>
@@ -880,7 +898,7 @@ function appearanceControlsHtml(){
         </div>`: ''}
     </div>
     <div class="setting-row">
-      <label>फॉन्ट फ़ैमिली / Font family</label>
+      <label>फॉन्ट</label>
       <select id="font-family">
         <option value="deva" ${settings.fontFamily==='deva'?'selected':''}>Devanagari (Tiro / Noto)</option>
         <option value="latin-serif" ${settings.fontFamily==='latin-serif'?'selected':''}>Serif (Merriweather)</option>
@@ -888,15 +906,15 @@ function appearanceControlsHtml(){
       </select>
     </div>
     <div class="setting-row">
-      <label>A फॉन्ट साइज़ / Font size A</label>
+      <label>A फॉन्ट साइज़ A</label>
       <input type="range" id="font-size" min="0.9" max="2.2" step="0.05" value="${settings.fontSize}">
     </div>
     <div class="setting-row">
-      <label>${ICON_BORDER} बॉर्डर / Border (page margin)</label>
+      <label>${ICON_BORDER} हाशिया</label>
       <input type="range" id="page-margin" min="0.5" max="3" step="0.1" value="${settings.pageMargin}">
     </div>
     <div class="setting-row">
-      <label>${ICON_SPACING} स्पेसिंग / Spacing (line height)</label>
+      <label>${ICON_SPACING} पंक्ति-अन्तर</label>
       <input type="range" id="line-height" min="1.3" max="2.6" step="0.05" value="${settings.lineHeight}">
     </div>
     ${adminLoginHtml()}
@@ -911,10 +929,10 @@ function adminLoginHtml(){
   if(vvIsAdmin()){
     return `
       <div class="setting-row admin-row">
-        <label>${ICON_LOCK} एडमिन मोड चालू है / Admin mode ON</label>
+        <label>${ICON_LOCK} एडमिन मोड चालू है</label>
         <p class="admin-hint">अब हर श्लोक के पास ${ICON_EDIT} एडिट बटन दिखेगा — जो भी बदलोगे वह सबको दिखेगा।</p>
         <div class="opt-row">
-          <button class="chip" id="admin-logout-btn">लॉगआउट / Logout</button>
+          <button class="chip" id="admin-logout-btn">लॉगआउट</button>
         </div>
       </div>`;
   }
@@ -1042,15 +1060,24 @@ function renderReformat(app){
   app.innerHTML = `
     <div class="topbar">
       <button class="back-btn" id="btn-back">${ICON_CHEVRON_LEFT}</button>
-      <h1>${ICON_WAND} आसान पढ़ने का रूप</h1>
+      <h1>${ICON_WAND} लेख पठन</h1>
       <button class="icon-btn" id="btn-settings">${ICON_SETTINGS}</button>
     </div>
     <div class="reformat-wrap">
-      <label style="font-size:.85rem;color:var(--ink-soft)">वेब लिंक (वैकल्पिक) / Paste a link (optional)</label>
-      <input type="text" id="rf-url" placeholder="https://...">
-      <label style="font-size:.85rem;color:var(--ink-soft)">या यहाँ टेक्स्ट पेस्ट करें / Or paste text directly</label>
-      <textarea id="rf-text" placeholder="यहाँ टेक्स्ट पेस्ट करें..."></textarea>
-      <button class="primary-btn" id="rf-go">फॉर्मेट करें / Format for reading</button>
+      <p class="rf-intro">किसी भी लेख का लिंक यहाँ डालिए। लेख विज्ञापन और मेनू हटाकर
+      साफ़ रूप में खुलेगा, जहाँ उसे पढ़ भी सकते हैं और सुन भी सकते हैं।</p>
+      <div class="rf-field">
+        <label for="rf-url">लेख का लिंक</label>
+        <input type="text" id="rf-url" placeholder="https://..." inputmode="url" autocomplete="off">
+      </div>
+      <p class="rf-or">अथवा</p>
+      <div class="rf-field">
+        <label for="rf-text">सीधे पाठ</label>
+        <textarea id="rf-text" placeholder="लेख का पाठ यहाँ पेस्ट कीजिए"></textarea>
+      </div>
+      <div class="rf-actions">
+        <button class="primary-btn" id="rf-go">${ICON_BOOK_READ} पढ़ने के लिए खोलें</button>
+      </div>
       <div class="status-note" id="rf-status"></div>
       <div id="rf-output"></div>
     </div>
@@ -1062,7 +1089,7 @@ function renderReformat(app){
     let text = app.querySelector('#rf-text').value.trim();
     let title = null;
     if(url){
-      status.textContent = 'लिंक से टेक्स्ट लाया जा रहा है...';
+      status.textContent = 'लिंक से पाठ लाया जा रहा है…';
       try{
         const res = await fetch('https://r.jina.ai/' + url);
         if(!res.ok) throw new Error('fetch failed');
@@ -1073,13 +1100,13 @@ function renderReformat(app){
         const parsed = parseJinaArticle(raw);
         title = parsed.title;
         text = parsed.body;
-        status.textContent = 'लिंक से टेक्स्ट सफलतापूर्वक लाया गया।';
+        status.textContent = 'पाठ मिल गया, खोला जा रहा है…';
       }catch(e){
-        status.textContent = 'लिंक से टेक्स्ट नहीं ला सके — कृपया टेक्स्ट सीधे पेस्ट करें। (Could not fetch automatically — please paste the text instead.)';
+        status.textContent = 'इस लिंक से पाठ नहीं आ सका। कृपया लेख का पाठ सीधे नीचे पेस्ट कीजिए।';
         return;
       }
     }
-    if(!text){ status.textContent = 'कृपया टेक्स्ट या लिंक दें।'; return; }
+    if(!text){ status.textContent = 'कृपया लिंक या पाठ दीजिए।'; return; }
     let paras = text.split(/\n{2,}|\r?\n/).map(p=>p.trim()).filter(Boolean).filter(p => !isBoilerplatePara(p));
     // Some pages (mainly lead-gen/enrollment sites) flatten an entire <select>
     // dropdown or multi-step form into dozens/hundreds of one-word "paragraphs"
@@ -1152,7 +1179,7 @@ function buildReformatBook(paras, articleTitle){
   return {
     id: 'reformat',
     title,
-    tagline: { hi: 'यह पाठ केवल आपके ब्राउज़र में सेव है / saved only in this browser' },
+    tagline: { hi: 'यह पाठ केवल आपके ब्राउज़र में सेव है' },
     languages: ['hi'],
     hasSkandh: false,
     adhyayCount: 1,
