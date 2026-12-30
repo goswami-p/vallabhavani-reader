@@ -320,26 +320,32 @@ let selEditCtx = null;
     });
     document.body.appendChild(pop);
   }
-  const coarse = () => window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  document.addEventListener('selectionchange', () => {
+  const touchy = () => (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
+  const refresh = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if(!coarse()) return;                       // PC uses right-click
+      if(!touchy()) return;                       // PC uses right-click
       const info = readSelection();
       if(!info){ hide(); return; }
-      show(info, info.rect.left, info.rect.bottom + 44);   // under the selection, clear of the phone's own Copy bar
+      // below the selection, clear of the phone's own Copy bar; above it if there's no room below
+      const below = info.rect.bottom + 44, above = info.rect.top - 60;
+      show(info, info.rect.left, below > window.innerHeight - 60 && above > 8 ? above : below);
     }, 350);
-  });
+  };
+  document.addEventListener('selectionchange', refresh);
+  document.addEventListener('touchend', refresh, { passive: true });   // some phones settle the selection only after the finger lifts
   document.addEventListener('contextmenu', (e) => {
-    if(coarse()) return;
+    if(touchy() && !(e.pointerType === 'mouse')) { refresh(); return; }
     const info = readSelection();
     if(!info) return;
     e.preventDefault();
     show(info, e.clientX, e.clientY);
   });
   document.addEventListener('mousedown', (e) => { if(pop && !pop.contains(e.target)) hide(); });
-  window.addEventListener('scroll', hide, { passive: true });
-  window.addEventListener('hashchange', hide);
+  // scrolling / page-position hash updates must not kill the popup while the text is still selected
+  const hideIfNoSel = () => { if(!readSelection()) hide(); };
+  window.addEventListener('scroll', hideIfNoSel, { passive: true });
+  window.addEventListener('hashchange', hideIfNoSel);
 })();
 
 /* ---------------- Admin: review edit suggestions ---------------- */
