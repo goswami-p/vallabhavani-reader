@@ -173,7 +173,7 @@ function wireVerseCardActions(app, verseIndex, bookId){
 }
 
 /* ---------------- Admin verse-edit sheet ---------------- */
-function openVerseEditSheet(v, meta){
+function openVerseEditSheet(v, meta, selText){
   const asAdmin = !!(window.vvIsAdmin && vvIsAdmin());   // everyone else sends a suggestion for the admin to approve
   const editableTikas = tikaDefs().filter(t => t.available);
   const overlay = document.createElement('div');
@@ -209,6 +209,21 @@ function openVerseEditSheet(v, meta){
   overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
   overlay.querySelector('.close-x').onclick = () => overlay.remove();
   overlay.querySelector('#edit-cancel').onclick = () => overlay.remove();
+  if(selText){
+    // word-level edit: land on the field that holds the selected text, with that text already selected
+    const norm = (x) => x.replace(/\s+/g, ' ');
+    const want = norm(selText).trim();
+    for(const ta of overlay.querySelectorAll('textarea')){
+      let i = ta.value.indexOf(selText);
+      let len = selText.length;
+      if(i < 0){
+        // the page shows line breaks as spaces; compare with whitespace collapsed
+        const flat = norm(ta.value), j = flat.indexOf(want);
+        if(j >= 0 && flat.length === ta.value.length){ i = j; len = want.length; }
+      }
+      if(i >= 0){ ta.focus(); ta.setSelectionRange(i, i + len); const lh = parseFloat(getComputedStyle(ta).lineHeight) || 24; ta.scrollTop = Math.max(0, (ta.value.slice(0, i).split('\n').length - 2) * lh); break; }
+    }
+  }
 
   overlay.querySelector('#edit-save').onclick = () => {
     const saveBtn = overlay.querySelector('#edit-save');
@@ -265,6 +280,68 @@ function openVerseEditSheet(v, meta){
     });
   };
 }
+/* ---------------- Select a word -> Edit / Suggest (all reading modes) ----------------
+   Phone: select text, a small button appears under it. PC: select text, right-click.
+   Admin gets "एडिट", everyone else "सुझाव". Opens the verse edit sheet with the selected text selected. */
+let selEditCtx = null;
+(function installSelectionEdit(){
+  if(window.__vvSelEditInstalled) return; window.__vvSelEditInstalled = true;
+  let pop = null, timer = null;
+  const hide = () => { if(pop){ pop.remove(); pop = null; } };
+  function readSelection(){
+    if(!selEditCtx) return null;
+    const sel = window.getSelection();
+    if(!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const text = sel.toString();
+    if(!text.trim()) return null;
+    const n = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    const el = n && n.closest && n.closest('.flow-p[data-chkey][data-vnum], .verse-card[data-vkey], .tika-card[data-vkey]');
+    if(!el || !selEditCtx.root.contains(el)) return null;
+    const chKey = el.dataset.chkey;
+    const vnum = el.dataset.vnum !== undefined ? el.dataset.vnum : el.dataset.vkey.slice(chKey.length + 1).split('-')[0];
+    const v = selEditCtx.verseIndex[`${chKey}-${vnum}`];
+    if(!v) return null;
+    return { text, v, chKey, vnum, rect: sel.getRangeAt(0).getBoundingClientRect() };
+  }
+  function show(info, x, y){
+    hide();
+    const asAdmin = !!(window.vvIsAdmin && vvIsAdmin());
+    pop = document.createElement('button');
+    pop.className = 'sel-edit-pop';
+    pop.innerHTML = `${ICON_EDIT} ${asAdmin ? 'एडिट' : 'सुझाव'}`;
+    pop.style.cssText = `position:fixed;z-index:200;left:${Math.max(8, Math.min(x, window.innerWidth - 110))}px;top:${Math.max(8, Math.min(y, window.innerHeight - 52))}px;display:flex;align-items:center;gap:.4rem;padding:.55rem .9rem;border:none;border-bottom:3px solid #b8561a;border-radius:999px;background:#f28c38;color:#1d1a17;font-weight:700;font-size:.9rem`;
+    const keep = (e) => e.preventDefault();      // don't lose the selection when tapping the button
+    pop.addEventListener('mousedown', keep); pop.addEventListener('touchstart', keep, { passive: false });
+    pop.addEventListener('click', (e) => {
+      e.preventDefault();
+      const cur = readSelection() || info;
+      hide();
+      openVerseEditSheet(cur.v, { chapterKey: cur.chKey, verseNum: cur.vnum, bookId: selEditCtx.bookId }, cur.text);
+    });
+    document.body.appendChild(pop);
+  }
+  const coarse = () => window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if(!coarse()) return;                       // PC uses right-click
+      const info = readSelection();
+      if(!info){ hide(); return; }
+      show(info, info.rect.left, info.rect.bottom + 44);   // under the selection, clear of the phone's own Copy bar
+    }, 350);
+  });
+  document.addEventListener('contextmenu', (e) => {
+    if(coarse()) return;
+    const info = readSelection();
+    if(!info) return;
+    e.preventDefault();
+    show(info, e.clientX, e.clientY);
+  });
+  document.addEventListener('mousedown', (e) => { if(pop && !pop.contains(e.target)) hide(); });
+  window.addEventListener('scroll', hide, { passive: true });
+  window.addEventListener('hashchange', hide);
+})();
+
 /* ---------------- Admin: review edit suggestions ---------------- */
 function openSuggestionsSheet(){
   const overlay = document.createElement('div');
@@ -793,6 +870,7 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   };
 
   wireVerseCardActions(app, verseIndex, book.id);
+  selEditCtx = (book.id === 'reformat') ? null : { root: content, verseIndex, bookId: book.id };
 
   /* ---- Listen (read-aloud) — engine in js/listen.js. reveal() brings a
      verse's elements into the DOM before the engine queries them: a no-op
