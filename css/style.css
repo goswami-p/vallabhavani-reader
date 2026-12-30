@@ -907,3 +907,26 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
   margin:0 0 .9rem; padding-bottom:.5rem; border-bottom:2px solid var(--teal-border);
 }
 #rf-output .flow-p{ margin:0 0 1rem; line-height:var(--line-height); }
+
+
+/* ---- वाद: works of disputation (Jnanabhakti-taratamya-vimarsha etc.) ---- */
+.book-card .b-author{
+  font-family: var(--font-deva); font-size:.86rem; font-weight:700;
+  color: var(--orange); margin-top:.1rem;
+}
+.gb-author{
+  display:block; font-weight:700; font-size:1.05em; line-height:1.9;
+  margin:.3rem 0; color: var(--ink);
+}
+.gb-pg{
+  font-size:.74em; color: var(--ink-soft); font-weight:600;
+  margin-inline-end:.25rem; white-space:nowrap;
+}
+.gb-pre{
+  display:block; white-space:pre-wrap; font-size:.9em; line-height:1.9;
+  overflow-x:auto;
+}
+.gb-note{
+  display:block; font-size:.82em; color: var(--ink-soft); line-height:1.8;
+  border-top:1px solid var(--card-border); padding-top:.7rem; margin-top:.4rem;
+}

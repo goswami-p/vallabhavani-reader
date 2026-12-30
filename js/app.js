@@ -490,6 +490,18 @@ function render(){
 }
 
 /* ---------------- Views ---------------- */
+/* A book card. The author's name gets its own line, under the title, so a
+   work is never shown without the acharya it belongs to. */
+function bookCards(pick){
+  return Object.values(BOOKS).filter(pick).map(b => `
+        <a class="book-card" href="#/book/${b.id}">
+          <span class="b-title">${b.title.hi}</span>
+          ${b.author ? `<span class="b-author">${b.author.hi}</span>` : ''}
+          <span class="b-sub">${b.tagline.hi}</span>
+          ${b.sample ? '<span class="b-badge">परीक्षण डेटा · sample</span>' : ''}
+        </a>`).join('');
+}
+
 function renderHome(app){
   const bookmarks = getBookmarks();
   app.innerHTML = `
@@ -523,13 +535,11 @@ function renderHome(app){
     </form>
     <div class="section-title">पुस्तकें</div>
     <div class="book-grid">
-      ${Object.values(BOOKS).filter(b => b.id !== 'reformat').map(b => `
-        <a class="book-card" href="#/book/${b.id}">
-          <span class="b-title">${b.title.hi}</span>
-          <span class="b-sub">${b.tagline.hi}</span>
-          ${b.sample ? '<span class="b-badge">परीक्षण डेटा · sample</span>' : ''}
-        </a>`).join('')}
+      ${bookCards(b => b.id !== 'reformat' && b.section !== 'vada')}
     </div>
+    ${Object.values(BOOKS).some(b => b.section === 'vada') ? `
+      <div class="section-title">वाद</div>
+      <div class="book-grid">${bookCards(b => b.section === 'vada')}</div>` : ''}
     <div class="foot-links">
       <a href="#/reformat">${ICON_WAND} लेख पठन</a>
     </div>
