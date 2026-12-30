@@ -383,9 +383,52 @@ function buildScope(bookId, skandhNum /* optional */){
 }
 
 /* ---------------- Router ---------------- */
+const sameHash = (a, b) => ('#' + String(a || '').replace(/^#/, '')) === ('#' + String(b || '').replace(/^#/, ''));
+
 function navigate(hash){ location.hash = hash; }
 
-window.addEventListener('hashchange', render);
+/* जिस पते पर इस समय पाठक है। reader.js पढ़ते समय replaceState से पता बदलता है
+   (hashchange नहीं चलता), इसलिए वह vvTrackHash से यहाँ बता देता है। */
+let lastHash = location.hash || '#/';
+window.vvTrackHash = h => { lastHash = h || location.hash || '#/'; };
+
+/* फ़ोन/ब्राउज़र का अपना back बटन भी वही पदानुक्रम चले जो ऊपर का back तीर चलता है:
+   अध्याय -> स्कन्धसूची -> ग्रन्थसूची -> मुख्य पृष्ठ।
+
+   पीछे जाना और आगे जाना अलग पहचानने के लिए हर प्रविष्टि पर एक क्रमांक (vvIdx)
+   चिपका दिया जाता है। नई प्रविष्टि का state खाली होता है, लौटी हुई प्रविष्टि का
+   क्रमांक छोटा — इसी से पता चलता है कि फ़ोन का back दबा है। केवल popstate पर
+   भरोसा नहीं किया जा सकता, Chromium उसे साधारण hash-link टैप पर भी चलाता है;
+   और केवल 'यह नेविगेशन मेरा था या नहीं' पर भी नहीं, वरना बाहर से खोला गया
+   (चिपकाया हुआ) deep link भी back समझ लिया जाता। */
+let vvIdx = (history.state && typeof history.state.vvIdx === 'number') ? history.state.vvIdx : 0;
+let pendingPop;
+try { history.replaceState({ vvIdx }, ''); } catch(e){}
+
+window.addEventListener('popstate', (e) => { pendingPop = e.state; });
+
+window.addEventListener('hashchange', () => {
+  const from = lastHash;
+  const to = location.hash || '#/';
+  const popped = pendingPop; pendingPop = undefined;
+  const isBack = popped && typeof popped.vvIdx === 'number' && popped.vvIdx < vvIdx;
+  lastHash = to;
+  if(isBack){
+    vvIdx = popped.vvIdx;
+    if(from && from !== '#' && from !== '#/'){
+      const want = parentHref(from);
+      if(!sameHash(to, want)){
+        history.replaceState({ vvIdx }, '', want);
+        lastHash = want;
+      }
+    }
+  } else {
+    vvIdx += 1;
+    try { history.replaceState({ vvIdx }, ''); } catch(e){}
+  }
+  render();
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   applySettingsToDOM(); render();
   // Cloud-saved admin edits load in the background and re-render in place

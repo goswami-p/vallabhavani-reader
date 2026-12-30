@@ -817,7 +817,10 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
       // replaceState, not pushState/location.hash= — reading forward through
       // the book should never grow the back-stack; only actually opening the
       // reader (from a tile, a bookmark, a share link) should be a back-stop.
-      if(location.hash !== newHash) history.replaceState(null, '', newHash);
+      if(location.hash !== newHash){
+        history.replaceState(null, '', newHash);
+        if(window.vvTrackHash) window.vvTrackHash(newHash);
+      }
     }, 250);
   }
   function onPositionChange(chKey, vnum){

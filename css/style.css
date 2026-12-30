@@ -927,3 +927,17 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
   display:block; font-size:.82em; color: var(--ink-soft); line-height:1.8;
   border-top:1px solid var(--card-border); padding-top:.7rem; margin-top:.4rem;
 }
+
+/* वाद — परस्पर-विरुद्ध श्रुतियों की दो-स्तम्भीय तुलना (केवल प्रथम छः विभाग)।
+   स्तम्भ 1fr/1fr और em-आधारित gap, अतः --font-size बदलने पर अपने-आप बदलते हैं;
+   प्रत्येक स्तम्भ का पाठ अपने ही स्तम्भ के भीतर wrap होता है। बीच की रेखा अदृश्य। */
+.gb-cmp{ display:block; margin:.15em 0; }
+.gb-cmp-row{
+  display:grid; grid-template-columns:1fr 1fr; column-gap:1.1em;
+  align-items:start; margin-bottom:.55em;
+}
+.gb-cmp-row:last-child{ margin-bottom:0; }
+.gb-cmp-c{ min-width:0; overflow-wrap:break-word; word-break:break-word; }
+.gb-cmp-c .gb-ln{ display:block; line-height:1.95; text-indent:-.55em; padding-left:.55em; }
+/* जिस पंक्ति के सामने कुछ है ही नहीं, वह आधी चौड़ाई में न टूटे — पूरी चौड़ाई ले। */
+.gb-cmp-row.solo{ grid-template-columns:1fr; }
