@@ -101,7 +101,7 @@ function verseCardHtml(v, meta){
       <div class="card-actions">
         <button data-copy-v="${meta.chapterKey}-${v.num}" title="Copy">${ICON_COPY}</button>
         ${meta.bookId === 'reformat' ? '' : `<button data-share-v="${meta.chapterKey}-${v.num}" title="Share">${ICON_SHARE}</button>`}
-        ${isAdmin ? `<button class="edit-btn" data-edit-v="${meta.chapterKey}-${v.num}" data-book-id="${meta.bookId||''}" title="Edit">${ICON_EDIT}</button>` : ''}
+        ${isAdmin ? `<button class="edit-btn" data-edit-v="${meta.chapterKey}-${v.num}" data-book-id="${meta.bookId||''}" title="Edit">${ICON_EDIT}</button>` : (meta.bookId === 'reformat' ? '' : `<button class="edit-btn" data-edit-v="${meta.chapterKey}-${v.num}" data-book-id="${meta.bookId||''}" title="सुझाव दें">${ICON_EDIT}</button>`)}
       </div>
     </div>`;
 
@@ -174,13 +174,15 @@ function wireVerseCardActions(app, verseIndex, bookId){
 
 /* ---------------- Admin verse-edit sheet ---------------- */
 function openVerseEditSheet(v, meta){
+  const asAdmin = !!(window.vvIsAdmin && vvIsAdmin());   // everyone else sends a suggestion for the admin to approve
   const editableTikas = tikaDefs().filter(t => t.available);
   const overlay = document.createElement('div');
   overlay.className = 'sheet-overlay';
   overlay.innerHTML = `
     <div class="sheet verse-edit-sheet">
       <button class="close-x">${ICON_CLOSE}</button>
-      <h2>${ICON_EDIT} श्लोक ${meta.verseNum} — एडिट करें</h2>
+      <h2>${ICON_EDIT} श्लोक ${meta.verseNum} — ${asAdmin ? 'एडिट करें' : 'सुझाव दें'}</h2>
+      ${asAdmin ? '' : '<input type="text" id="edit-name" maxlength="60" placeholder="आपका नाम (वैकल्पिक)" style="width:100%;padding:.55rem .7rem;border-radius:10px;border:1px solid var(--card-border);background:var(--card-bg);color:var(--ink);margin-bottom:.6rem">'}
 
       <label>संस्कृत (मूल)</label>
       <textarea id="edit-sa">${escapeHtml(v.sa || '')}</textarea>
@@ -198,7 +200,7 @@ function openVerseEditSheet(v, meta){
 
       <div class="edit-actions">
         <button class="cancel-btn" id="edit-cancel">रद्द करें</button>
-        <button class="save-btn" id="edit-save">सेव करें</button>
+        <button class="save-btn" id="edit-save">${asAdmin ? 'सेव करें' : 'सुझाव भेजें'}</button>
       </div>
       <div class="edit-status" id="edit-status"></div>
     </div>
@@ -219,6 +221,33 @@ function openVerseEditSheet(v, meta){
     const newTikas = {};
     editableTikas.forEach(t => { newTikas[t.key] = overlay.querySelector(`#edit-tika-${t.key}`).value; });
 
+    if(!asAdmin){
+      // suggestion: send only what actually changed
+      const sg = {};
+      if(newSa !== (v.sa || '')) sg.sa = newSa;
+      if(newHi !== (v.hi || '')) sg.hi = newHi;
+      if(newEn !== (v.en || '')) sg.en = newEn;
+      const tk = {};
+      editableTikas.forEach(t => { if(newTikas[t.key] !== ((v.tikas && v.tikas[t.key]) || '')) tk[t.key] = newTikas[t.key]; });
+      if(Object.keys(tk).length) sg.tikas = tk;
+      if(!Object.keys(sg).length){
+        saveBtn.disabled = false; saveBtn.textContent = 'सुझाव भेजें';
+        statusEl.textContent = 'कोई बदलाव नहीं किया';
+        return;
+      }
+      const nameEl = overlay.querySelector('#edit-name');
+      vvSubmitSuggestion(meta.bookId, meta.chapterKey, meta.verseNum, sg, nameEl ? nameEl.value : '', (err) => {
+        if(err){
+          saveBtn.disabled = false; saveBtn.textContent = 'सुझाव भेजें';
+          statusEl.textContent = 'त्रुटि / Error: ' + err;
+          return;
+        }
+        statusEl.textContent = 'सुझाव भेज दिया ✓ — धन्यवाद';
+        setTimeout(() => overlay.remove(), 900);
+      });
+      return;
+    }
+
     const fields = { sa: newSa, hi: newHi, en: newEn, tikas: newTikas };
     vvSaveVerseEdit(meta.bookId, meta.chapterKey, meta.verseNum, fields, (err) => {
       if(err){
@@ -235,6 +264,63 @@ function openVerseEditSheet(v, meta){
       setTimeout(() => { overlay.remove(); if(window.__vvRenderReader) window.__vvRenderReader(); }, 500);
     });
   };
+}
+/* ---------------- Admin: review edit suggestions ---------------- */
+function openSuggestionsSheet(){
+  const overlay = document.createElement('div');
+  overlay.className = 'sheet-overlay';
+  overlay.innerHTML = `
+    <div class="sheet verse-edit-sheet">
+      <button class="close-x">${ICON_CLOSE}</button>
+      <h2>${ICON_EDIT} सुझाव</h2>
+      <div id="sg-list"><p class="edit-status">लोड हो रहा है…</p></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
+  overlay.querySelector('.close-x').onclick = () => overlay.remove();
+  const listEl = overlay.querySelector('#sg-list');
+  const FIELD_LABELS = { sa: 'संस्कृत (मूल)', hi: 'हिन्दी अनुवाद', en: 'English' };
+  const tikaLabel = (k) => { const t = tikaDefs().find(x => x.key === k); return t ? t.label : k; };
+  const currentVerse = (sg) => {
+    const ad = window.getAdhyayForOverride && getAdhyayForOverride(sg.bookId, sg.chapterKey);
+    return ad ? ad.verses.find(x => String(x.num) === String(sg.verseNum)) : null;
+  };
+  function render(list){
+    if(!list.length){ listEl.innerHTML = '<p class="edit-status">कोई सुझाव नहीं है</p>'; return; }
+    listEl.innerHTML = list.map(sg => {
+      const v = currentVerse(sg) || {};
+      const rows = [];
+      ['sa','hi','en'].forEach(k => { if(sg[k] !== undefined) rows.push([FIELD_LABELS[k], v[k] || '', sg[k]]); });
+      Object.keys(sg.tikas || {}).forEach(k => rows.push([tikaLabel(k), (v.tikas && v.tikas[k]) || '', sg.tikas[k]]));
+      const book = window.BOOKS && BOOKS[sg.bookId];
+      return `<div class="sg-item" data-id="${sg.id}" style="border-top:1px dashed var(--card-border);padding:.8rem 0">
+        <div style="font-size:.82rem;color:var(--ink-soft)">${escapeHtml((book && book.title && book.title.hi) || sg.bookId)} · ${escapeHtml(sg.chapterKey)} · श्लोक ${escapeHtml(sg.verseNum)}${sg.name ? ' · ' + escapeHtml(sg.name) : ''}</div>
+        ${rows.map(r => `<label>${escapeHtml(r[0])}</label>
+          <div style="font-size:.85rem;color:var(--ink-soft);white-space:pre-wrap">पुराना: ${escapeHtml(r[1])}</div>
+          <div style="font-size:.92rem;white-space:pre-wrap;margin-top:.3rem">नया: ${escapeHtml(r[2])}</div>`).join('')}
+        <div class="edit-actions"><button class="cancel-btn sg-no">अस्वीकार</button><button class="save-btn sg-yes">स्वीकार</button></div>
+      </div>`;
+    }).join('');
+    listEl.querySelectorAll('.sg-item').forEach(item => {
+      const sg = list.find(x => x.id === item.dataset.id);
+      item.querySelector('.sg-no').onclick = () => vvDeleteSuggestion(sg.id, (err) => { if(!err){ list.splice(list.indexOf(sg), 1); render(list); } });
+      item.querySelector('.sg-yes').onclick = () => {
+        const fields = {};
+        ['sa','hi','en'].forEach(k => { if(sg[k] !== undefined) fields[k] = sg[k]; });
+        if(sg.tikas) fields.tikas = sg.tikas;
+        vvSaveVerseEdit(sg.bookId, sg.chapterKey, sg.verseNum, fields, (err) => {
+          if(err){ alert('त्रुटि / Error: ' + err); return; }
+          const v = currentVerse(sg);
+          if(v){
+            ['sa','hi','en'].forEach(k => { if(fields[k] !== undefined) v[k] = fields[k]; });
+            if(fields.tikas){ if(!v.tikas) v.tikas = {}; Object.keys(fields.tikas).forEach(k => { v.tikas[k] = fields.tikas[k]; }); }
+          }
+          vvDeleteSuggestion(sg.id, () => { list.splice(list.indexOf(sg), 1); render(list); if(window.__vvRenderReader) window.__vvRenderReader(); });
+        });
+      };
+    });
+  }
+  vvLoadSuggestions((err, list) => { if(err){ listEl.innerHTML = `<p class="edit-status">त्रुटि / Error: ${escapeHtml(err)}</p>`; return; } render(list); });
 }
 function escapeHtml(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');

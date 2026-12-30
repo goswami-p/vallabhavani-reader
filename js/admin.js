@@ -71,6 +71,28 @@ function vvSaveVerseEdit(bookId, chapterKey, verseNum, fields, cb){
     .catch((err) => cb(err.message || 'Save failed'));
 }
 
+/* Suggestions: any visitor can propose an edit (stored in the "suggestions" collection);
+   the admin reviews them and approves (applied through vvSaveVerseEdit) or rejects. */
+function vvSubmitSuggestion(bookId, chapterKey, verseNum, fields, name, cb){
+  const payload = Object.assign({}, fields, {
+    bookId, chapterKey, verseNum: String(verseNum),
+    name: (name || '').trim().slice(0, 60),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  vvDb.collection('suggestions').add(payload).then(() => cb(null)).catch((err) => cb(err.message || 'Failed'));
+}
+function vvLoadSuggestions(cb){
+  vvDb.collection('suggestions').get()
+    .then((snap) => {
+      const ms = (x) => (x.createdAt && x.createdAt.toMillis) ? x.createdAt.toMillis() : 0;
+      cb(null, snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => ms(b) - ms(a)));
+    })
+    .catch((err) => cb(err.message || 'Load failed', []));
+}
+function vvDeleteSuggestion(id, cb){
+  vvDb.collection('suggestions').doc(id).delete().then(() => cb(null)).catch((err) => cb(err.message || 'Failed'));
+}
+
 /* Fetch every saved override once at startup and merge it into the live
    BOOKS object (already loaded from data.js) before/soon-after first render.
    Safe to call again later (e.g. to pick up a fresh edit) — it just re-applies. */

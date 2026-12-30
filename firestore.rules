@@ -9,5 +9,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.auth != null;
     }
+
+    // Edit suggestions: anyone may submit one (create only); only signed-in users can read, approve or reject.
+    match /suggestions/{docId} {
+      allow create: if request.resource.data.keys().hasOnly(['bookId','chapterKey','verseNum','sa','hi','en','tikas','name','createdAt'])
+                    && request.resource.data.bookId is string
+                    && request.resource.data.chapterKey is string
+                    && request.resource.data.verseNum is string;
+      allow read, update, delete: if request.auth != null;
+    }
   }
 }

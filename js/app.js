@@ -984,6 +984,7 @@ function adminLoginHtml(){
         <label>${ICON_LOCK} लॉगिन हो गया है</label>
         <p class="admin-hint">अब हर श्लोक के पास ${ICON_EDIT} एडिट बटन दिखेगा — जो भी बदलोगे वह सबको दिखेगा।</p>
         <div class="opt-row">
+          <button class="chip" id="admin-suggest-btn">सुझाव देखें</button>
           <button class="chip" id="admin-logout-btn">लॉगआउट</button>
         </div>
       </div>`;
@@ -1019,6 +1020,8 @@ function wireAdminLogin(container, onChange){
     loginBtn.onclick = doLogin;
     container.querySelector('#admin-password').addEventListener('keydown', (e) => { if(e.key === 'Enter') doLogin(); });
   }
+  const sugBtn = container.querySelector('#admin-suggest-btn');
+  if(sugBtn) sugBtn.onclick = () => openSuggestionsSheet();
   const logoutBtn = container.querySelector('#admin-logout-btn');
   if(logoutBtn) logoutBtn.onclick = () => { vvAdminLogout(); onChange(); };
 }
