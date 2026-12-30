@@ -367,7 +367,10 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
   const nonEmpty = allChapters.filter(c => c.data && c.data.verses && c.data.verses.length);
   // Heavy books (Bhagavata with Subodhini tikas): render ONE adhyay at a time,
   // otherwise the whole skandh's commentary hangs mobile browsers.
-  const singleMode = !!book.singleChapterRender || settings.contentMode === 'tika';
+  // Tika mode shows one chapter at a time because tikas are heavy. A book with no tika text
+  // at all (e.g. the vada section) has nothing to be heavy, so it keeps scrolling through all chapters.
+  const bookHasTikas = () => nonEmpty.some(c => c.data.verses.some(v => v.tikas && Object.keys(v.tikas).length));
+  const singleMode = !!book.singleChapterRender || (settings.contentMode === 'tika' && bookHasTikas());
   const firstKey = startChapterKey && nonEmpty.find(c => c.key === startChapterKey) ? startChapterKey : (nonEmpty[0] && nonEmpty[0].key);
   const chapters = singleMode ? nonEmpty.filter(c => c.key === firstKey) : nonEmpty;
   const navList = singleMode ? nonEmpty : chapters;
@@ -872,7 +875,12 @@ function renderReader(app, book, skandhNum, startChapterKey, startVerseNum){
     // a shloka sitting within ~100px of the top bar counts as the one being read now, so skip it
     if(dir > 0) target = els.find(el => el.getBoundingClientRect().top > t + 100);
     else { const above = els.filter(el => el.getBoundingClientRect().top < t - 100); target = above[above.length - 1]; }
-    if(target){ const top = target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0); window.scrollTo({ top, behavior: 'instant' }); return; }
+    if(target){
+      const y0 = window.scrollY;
+      const top = target.getBoundingClientRect().top + y0 - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+      window.scrollTo({ top, behavior: 'instant' });
+      if(Math.abs(window.scrollY - y0) >= 2) return;   // moved; otherwise the page is at its end, so go to the next/previous chapter below
+    }
     const idx = navList.findIndex(c => c.key === currentKey);
     if(dir > 0 && idx >= 0 && idx < navList.length - 1) goCh(navList[idx + 1].key);
     if(dir < 0 && idx > 0) goChEnd(navList[idx - 1].key);
