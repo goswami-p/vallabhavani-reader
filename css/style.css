@@ -922,10 +922,7 @@ input[type=color]{ width:44px; height:34px; border:none; background:none; }
   font-size:.74em; color: var(--ink-soft); font-weight:600;
   margin-inline-end:.25rem; white-space:nowrap;
 }
-.gb-pre{
-  display:block; white-space:pre-wrap; font-size:.9em; line-height:1.9;
-  overflow-x:auto;
-}
+.gb-list{ display:block; line-height:2.1; }
 .gb-note{
   display:block; font-size:.82em; color: var(--ink-soft); line-height:1.8;
   border-top:1px solid var(--card-border); padding-top:.7rem; margin-top:.4rem;
