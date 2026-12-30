@@ -21,6 +21,24 @@
     ],
     "headers": [
       {
+        "source": "/@(js|css|icons)/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/*.@(html|json|svg|png|js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/tts/**/*.@(wasm|onnx|data)",
         "headers": [
           {
