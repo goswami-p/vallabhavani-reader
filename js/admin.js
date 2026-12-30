@@ -33,16 +33,19 @@ vvAuth.onAuthStateChanged(() => {
 });
 
 function vvIsAdmin(){
-  return !!vvAuth.currentUser;
+  const u = vvAuth.currentUser;
+  return !!(u && u.email === ADMIN_EMAIL);   // only the admin account gets edit privileges
 }
 function vvAdminReadyYet(){ return vvAdminReady; }
 
 function vvAdminLogin(username, password, cb){
-  if((username || '').trim().toLowerCase() !== ADMIN_USERNAME){
+  const id = (username || '').trim().toLowerCase();
+  const email = id === ADMIN_USERNAME ? ADMIN_EMAIL : id;   // username or full email both work
+  if(!id){
     cb('गलत यूज़रनेम या पासवर्ड');
     return;
   }
-  vvAuth.signInWithEmailAndPassword(ADMIN_EMAIL, password)
+  vvAuth.signInWithEmailAndPassword(email, password)
     .then(() => cb(null))
     .catch(() => cb('गलत यूज़रनेम या पासवर्ड'));
 }

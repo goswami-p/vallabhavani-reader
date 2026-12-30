@@ -973,15 +973,15 @@ function appearanceControlsHtml(){
   `;
 }
 
-/* ---------------- Admin login (Settings tab only, sirf gpoorna ke liye) ---------------- */
+/* ---------------- Login (Settings tab). The admin account gets edit buttons automatically after login. ---------------- */
 function adminLoginHtml(){
   if(!window.vvIsAdmin || !vvAdminReadyYet()){
-    return `<div class="setting-row admin-row"><label>${ICON_LOCK} एडमिन</label><p class="admin-hint">लोड हो रहा है…</p></div>`;
+    return `<div class="setting-row admin-row"><label>${ICON_LOCK} लॉगिन</label><p class="admin-hint">लोड हो रहा है…</p></div>`;
   }
   if(vvIsAdmin()){
     return `
       <div class="setting-row admin-row">
-        <label>${ICON_LOCK} एडमिन मोड चालू है</label>
+        <label>${ICON_LOCK} लॉगिन हो गया है</label>
         <p class="admin-hint">अब हर श्लोक के पास ${ICON_EDIT} एडिट बटन दिखेगा — जो भी बदलोगे वह सबको दिखेगा।</p>
         <div class="opt-row">
           <button class="chip" id="admin-logout-btn">लॉगआउट</button>
@@ -990,7 +990,7 @@ function adminLoginHtml(){
   }
   return `
     <div class="setting-row admin-row">
-      <label>${ICON_LOCK} एडमिन लॉगिन / Admin login</label>
+      <label>${ICON_LOCK} लॉगिन / Login</label>
       <div class="admin-login-box">
         <input type="text" id="admin-username" placeholder="Username" autocomplete="username">
         <input type="password" id="admin-password" placeholder="Password" autocomplete="current-password">
