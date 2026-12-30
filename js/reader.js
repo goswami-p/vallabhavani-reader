@@ -311,13 +311,19 @@ let selEditCtx = null;
     pop.innerHTML = `${ICON_EDIT} ${asAdmin ? 'एडिट' : 'सुझाव'}`;
     pop.style.cssText = `position:fixed;z-index:200;left:${Math.max(8, Math.min(x, window.innerWidth - 110))}px;top:${Math.max(8, Math.min(y, window.innerHeight - 52))}px;display:flex;align-items:center;gap:.4rem;padding:.55rem .9rem;border:none;border-bottom:3px solid #b8561a;border-radius:999px;background:#f28c38;color:#1d1a17;font-weight:700;font-size:.9rem`;
     const keep = (e) => e.preventDefault();      // don't lose the selection when tapping the button
-    pop.addEventListener('mousedown', keep); pop.addEventListener('touchstart', keep, { passive: false });
-    pop.addEventListener('click', (e) => {
+    let fired = false;
+    const go = (e) => {
       e.preventDefault();
+      if(fired) return; fired = true;
       const cur = readSelection() || info;
       hide();
       openVerseEditSheet(cur.v, { chapterKey: cur.chKey, verseNum: cur.vnum, bookId: selEditCtx.bookId }, cur.text);
-    });
+    };
+    pop.addEventListener('mousedown', keep);
+    pop.addEventListener('touchstart', keep, { passive: false });
+    // preventDefault on touchstart stops the phone from sending a click, so a tap is handled on touchend
+    pop.addEventListener('touchend', go, { passive: false });
+    pop.addEventListener('click', go);
     document.body.appendChild(pop);
   }
   const touchy = () => (window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
